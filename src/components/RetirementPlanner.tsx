@@ -253,10 +253,21 @@ function buildForHome(
 
 const NO_DATA_NOTE = 'No local price data — included in the base allowance instead';
 
-export default function RetirementPlanner({ destinations }: { destinations: Destination[] }) {
+export default function RetirementPlanner({
+  destinations,
+  initialCitySlug,
+  initialCompareSlug,
+}: {
+  destinations: Destination[];
+  initialCitySlug?: string;
+  initialCompareSlug?: string;
+}) {
   const defaultCity = useMemo(
-    () => destinations.find((d) => d.slug === 'chiang-mai-thailand') ?? destinations[0],
-    [destinations]
+    () =>
+      destinations.find((d) => d.slug === initialCitySlug) ??
+      destinations.find((d) => d.slug === 'chiang-mai-thailand') ??
+      destinations[0],
+    [destinations, initialCitySlug]
   );
 
   const [slug, setSlug] = useState<string>(defaultCity?.slug ?? '');
@@ -268,7 +279,10 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
     }
   );
 
-  const [compareSlugs, setCompareSlugs] = useState<string[]>([]);
+  const [compareSlugs, setCompareSlugs] = useState<string[]>(() => {
+    const c = initialCompareSlug;
+    return c && c !== defaultCity?.slug && destinations.some((d) => d.slug === c) ? [c] : [];
+  });
   const [homeCountry, setHomeCountry] = useState<string>('Canada');
 
   const city = useMemo(

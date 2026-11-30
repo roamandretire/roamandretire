@@ -43,12 +43,27 @@ function PlannerSkeleton() {
   );
 }
 
-async function PlannerContainer() {
+async function PlannerContainer({
+  searchParams,
+}: {
+  searchParams: Promise<{ city?: string; compare?: string }>;
+}) {
+  const sp = await searchParams;
   const destinations = await getDestinations();
-  return <RetirementPlanner destinations={destinations} />;
+  return (
+    <RetirementPlanner
+      destinations={destinations}
+      initialCitySlug={sp.city}
+      initialCompareSlug={sp.compare}
+    />
+  );
 }
 
-export default function PlannerPage() {
+export default function PlannerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ city?: string; compare?: string }>;
+}) {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white sticky top-0 z-30">
@@ -83,7 +98,7 @@ export default function PlannerPage() {
         </p>
 
         <Suspense fallback={<PlannerSkeleton />}>
-          <PlannerContainer />
+          <PlannerContainer searchParams={searchParams} />
         </Suspense>
       </main>
 
