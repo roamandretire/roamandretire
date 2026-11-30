@@ -291,7 +291,7 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
           popupRef.current.remove();
           popupRef.current = null;
         }
-      }, 450);
+      }, 1400);
     }, [cancelPendingClose]);
 
     useEffect(() => {
@@ -575,92 +575,9 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
       }
     }, [geojsonData, mapReady]);
 
-    // Anchor MapLibre popup on desktop; mobile uses fixed bottom card inside hero
-    useEffect(() => {
-      const map = mapRef.current;
-      if (popupRef.current) {
-        popupRef.current.remove();
-        popupRef.current = null;
-      }
+    // Destination card renders underneath the globe (see JSX below) —
+    // no MapLibre popup, so zooming can never clip it.
 
-      if (!map || !mapReady || !selectedDestination || isMobile) {
-        return;
-      }
-
-      const containerEl = document.createElement('div');
-      containerEl.className = 'roam-globe-popup-inner';
-
-      const popup = new maplibregl.Popup({
-        closeButton: false,
-        closeOnClick: false,
-        offset: 14,
-        maxWidth: '280px',
-      })
-        .setLngLat([selectedDestination.lng, selectedDestination.lat])
-        .setDOMContent(containerEl)
-        .addTo(map);
-
-      popupRef.current = popup;
-
-      const cardRoot = document.createElement('div');
-      cardRoot.className =
-        'rounded-xl bg-slate-900/95 text-white border border-teal-500/40 shadow-2xl p-3.5 min-w-[220px] backdrop-blur-md';
-
-      cardRoot.innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="text-sm font-bold leading-snug text-white">${escapeHtml(selectedDestination.city_name)}</div>
-            <div class="text-xs text-slate-300">${escapeHtml(selectedDestination.country)}</div>
-          </div>
-          <button
-            type="button"
-            aria-label="Close destination card"
-            class="roam-popup-close rounded-md px-1.5 py-0.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
-          >✕</button>
-        </div>
-        <div class="mt-2 text-base font-extrabold text-teal-300">
-          $${Math.round(selectedDestination.monthly_cost_usd).toLocaleString('en-US')} <span class="text-xs font-normal text-slate-300">/ month</span>
-        </div>
-        <div class="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-800 pt-2 text-xs">
-          <div>
-            <span class="text-slate-400 block">Healthcare</span>
-            <span class="font-semibold text-white">${Math.round(selectedDestination.healthcare_score)}/100</span>
-          </div>
-          <div>
-            <span class="text-slate-400 block">Safety</span>
-            <span class="font-semibold text-white">${Math.round(selectedDestination.safety_score)}/100</span>
-          </div>
-        </div>
-        <a
-          href="/city/${encodeURIComponent(selectedDestination.slug)}"
-          class="mt-3 flex items-center justify-between rounded-lg bg-teal-600 hover:bg-teal-500 px-3 py-2 text-xs font-semibold text-white transition-colors"
-        >
-          <span>Explore ${escapeHtml(selectedDestination.city_name)} →</span>
-        </a>
-      `;
-
-      containerEl.appendChild(cardRoot);
-      const popupEl = popup.getElement();
-      popupEl.addEventListener('mouseenter', cancelPendingClose);
-      popupEl.addEventListener('mouseleave', scheduleClose);
-
-      const closeBtn = cardRoot.querySelector('.roam-popup-close');
-      if (closeBtn) {
-        closeBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          closePopup();
-        });
-      }
-
-      return () => {
-        popupEl.removeEventListener('mouseenter', cancelPendingClose);
-        popupEl.removeEventListener('mouseleave', scheduleClose);
-        if (popupRef.current === popup) {
-          popup.remove();
-          popupRef.current = null;
-        }
-      };
-    }, [cancelPendingClose, closePopup, isMobile, mapReady, scheduleClose, selectedDestination]);
 
     const showPhotoBackground = webglFailed || !mapReady;
 
@@ -706,16 +623,19 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
           <div className="absolute inset-0 bg-slate-950/55" />
         </div>
 
-        {/* Mobile Bottom-Fixed Destination Card */}
-        {isMobile && selectedDestination && (
+        {/* Destination Card — underneath the globe on every viewport,
+            so it can never be clipped by the map when zoomed */}
+        {selectedDestination && (
           <div
             role="dialog"
             aria-label={`${selectedDestination.city_name} summary`}
-            className="pointer-events-auto fixed bottom-3 left-3 right-3 z-30 rounded-xl bg-slate-900/95 text-white border border-teal-500/40 shadow-2xl p-3.5 backdrop-blur-md"
+            onMouseEnter={cancelPendingClose}
+            onMouseLeave={scheduleClose}
+            className="pointer-events-auto absolute bottom-3 left-3 right-3 sm:bottom-5 sm:left-1/2 sm:right-auto sm:w-[380px] sm:-translate-x-1/2 z-30 rounded-xl bg-slate-900/95 text-white border border-teal-500/40 shadow-2xl p-3.5 backdrop-blur-md"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="text-sm font-bold text-white">
+                <div className="text-sm font-bold leading-snug text-white">
                   {selectedDestination.city_name}
                 </div>
                 <div className="text-xs text-slate-300">
@@ -726,32 +646,34 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
                 type="button"
                 onClick={closePopup}
                 aria-label="Close destination card"
-                className="rounded-md px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                className="rounded-md px-1.5 py-0.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
               >
                 ✕
               </button>
             </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <div className="text-base font-extrabold text-teal-300">
-                ${Math.round(selectedDestination.monthly_cost_usd).toLocaleString('en-US')}{' '}
-                <span className="text-xs font-normal text-slate-300">/ month</span>
-              </div>
-              <div className="flex items-center gap-3 text-xs text-slate-200">
-                <span>
-                  <strong className="text-slate-400 font-normal">Health:</strong>{' '}
-                  {Math.round(selectedDestination.healthcare_score)}
+            <div className="mt-2 text-base font-extrabold text-teal-300">
+              ${Math.round(selectedDestination.monthly_cost_usd).toLocaleString('en-US')}{' '}
+              <span className="text-xs font-normal text-slate-300">/ month</span>
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-800 pt-2 text-xs">
+              <div>
+                <span className="text-slate-400 block">Healthcare</span>
+                <span className="font-semibold text-white">
+                  {Math.round(selectedDestination.healthcare_score)}/100
                 </span>
-                <span>
-                  <strong className="text-slate-400 font-normal">Safety:</strong>{' '}
-                  {Math.round(selectedDestination.safety_score)}
+              </div>
+              <div>
+                <span className="text-slate-400 block">Safety</span>
+                <span className="font-semibold text-white">
+                  {Math.round(selectedDestination.safety_score)}/100
                 </span>
               </div>
             </div>
             <Link
               href={`/city/${selectedDestination.slug}`}
-              className="mt-2.5 flex w-full items-center justify-center rounded-lg bg-teal-600 hover:bg-teal-500 px-3 py-2 text-xs font-semibold text-white transition-colors"
+              className="mt-3 flex items-center justify-between rounded-lg bg-teal-600 hover:bg-teal-500 px-3 py-2 text-xs font-semibold text-white transition-colors"
             >
-              Explore {selectedDestination.city_name} →
+              <span>Explore {selectedDestination.city_name} →</span>
             </Link>
           </div>
         )}
@@ -759,14 +681,5 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
     );
   }
 );
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 export default GlobeExplorer;
