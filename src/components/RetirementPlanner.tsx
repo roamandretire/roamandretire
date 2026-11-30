@@ -340,6 +340,20 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
 
   const safetyWingUrl = `https://safetywing.com/nomad-insurance?referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador&subid=${city.slug}-planner`;
 
+  // The site's 10 scorecard categories, in the same order as the city guide pages
+  const scoreRows: { label: string; get: (d: Destination) => number }[] = [
+    { label: 'Cost of Living', get: (d) => d.cost_of_living_score },
+    { label: 'Healthcare Quality', get: (d) => d.healthcare_score },
+    { label: 'Safety & Security', get: (d) => d.safety_score },
+    { label: 'Climate & Weather', get: (d) => d.climate_score },
+    { label: 'Visa Friendliness', get: (d) => d.visa_friendliness_score },
+    { label: 'Expat Community', get: (d) => d.expat_community_score },
+    { label: 'Infrastructure', get: (d) => d.infrastructure_score },
+    { label: 'English Proficiency', get: (d) => d.english_proficiency },
+    { label: 'Entertainment & Nightlife', get: (d) => d.entertainment_nightlife_score },
+    { label: 'Dating Score', get: (d) => d.dating_score },
+  ];
+
   const [today, setToday] = useState('');
   useEffect(() => {
     setToday(
@@ -590,18 +604,78 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 Opens your browser&apos;s print dialog — choose &quot;Save as PDF&quot;. The report
                 covers every city in this table, including your home comparison.
               </p>
-              <p className="mt-3 text-sm text-slate-600">
-                Health insurance isn&apos;t included in any of these figures —{' '}
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-amber-400 px-4 py-3">
+                <p className="text-sm font-bold text-slate-900">
+                  Health insurance isn&apos;t included in any of these figures.
+                </p>
                 <a
                   href={safetyWingUrl}
                   target="_blank"
                   rel="noopener noreferrer sponsored"
-                  className="font-semibold text-teal-700 hover:text-teal-800"
+                  className="inline-block rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-bold text-white hover:bg-slate-700"
                 >
-                  get an expat health insurance quote
-                </a>{' '}
-                before you compare total budgets.
-              </p>
+                  Get an expat health insurance quote →
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {(compareBuilds.length > 0 || homeBuild) && (
+          <div className="mt-8">
+            <h3 className="text-base font-bold text-slate-900">10-category scorecard</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              The same scores from each city&apos;s guide page, side by side — higher is better,
+              best in each row in bold. Home baselines are price-only, so they aren&apos;t scored.
+            </p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[520px] text-sm">
+                <thead>
+                  <tr className="text-left align-top">
+                    <th className="py-2 pr-3 font-semibold text-slate-500">Category</th>
+                    <th className="py-2 px-3 font-bold text-slate-900">
+                      {city.city_name}
+                      <span className="block text-xs font-semibold text-slate-500">
+                        {city.country}
+                      </span>
+                    </th>
+                    {compareBuilds.map(({ dest }) => (
+                      <th key={dest.slug} className="py-2 px-3 font-bold text-slate-900">
+                        {dest.city_name}
+                        <span className="block text-xs font-semibold text-slate-500">
+                          {dest.country}
+                        </span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {scoreRows.map((row) => {
+                    const vals = [
+                      row.get(city),
+                      ...compareBuilds.map(({ dest }) => row.get(dest)),
+                    ];
+                    const best = Math.max(...vals);
+                    return (
+                      <tr key={row.label} className="border-t border-slate-100">
+                        <td className="py-2 pr-3 text-slate-600">{row.label}</td>
+                        {vals.map((v, i) => (
+                          <td
+                            key={i}
+                            className={`py-2 px-3 ${
+                              vals.length > 1 && v === best
+                                ? 'font-black text-teal-700'
+                                : 'text-slate-700'
+                            }`}
+                          >
+                            {v}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
@@ -693,12 +767,19 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
           </p>
         )}
 
-        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-slate-700">
-          <span className="font-bold text-slate-900">Health insurance is not included</span> in any
-          of these figures — budget for it separately. Most expats arrange expat health cover before
-          they move; you can get a quote here:{' '}
-          <a href={safetyWingUrl} className="font-semibold text-teal-700 underline">
-            Get an expat health insurance quote (SafetyWing)
+        <div className="mt-4 rounded-lg bg-amber-400 px-4 py-3.5 text-slate-900">
+          <p className="text-base font-black uppercase tracking-wide">
+            Health insurance is not included in these figures
+          </p>
+          <p className="mt-1 text-sm">
+            Every total in this report excludes expat health cover — budget for it separately. Most
+            expats arrange cover before they move.
+          </p>
+          <a
+            href={safetyWingUrl}
+            className="mt-2.5 inline-block rounded-full bg-slate-900 px-4 py-2 text-sm font-bold text-white"
+          >
+            Get an expat health insurance quote (SafetyWing) →
           </a>
         </div>
 
@@ -809,6 +890,51 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 );
               })}
             </tr>
+          </tbody>
+        </table>
+
+        <h2 className="mt-6 text-base font-black text-slate-900">10-category scorecard</h2>
+        <p className="mt-0.5 text-xs text-slate-500">
+          The same scores as each city&apos;s guide page — higher is better. Home baselines are
+          price comparisons only, so they aren&apos;t scored.
+        </p>
+        <table className="mt-2 w-full text-sm">
+          <thead>
+            <tr className="bg-slate-900 text-left align-top text-white">
+              <th className="py-2 pl-3 pr-3 font-semibold text-slate-300">Category</th>
+              <th className="py-2 px-3 font-bold text-white">{city.city_name}</th>
+              {compareBuilds.map(({ dest }) => (
+                <th key={dest.slug} className="py-2 px-3 font-bold text-white">
+                  {dest.city_name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {scoreRows.map((row, ri) => {
+              const vals = [row.get(city), ...compareBuilds.map(({ dest }) => row.get(dest))];
+              const best = Math.max(...vals);
+              return (
+                <tr
+                  key={row.label}
+                  className={`border-b border-slate-200 ${ri % 2 ? 'bg-slate-50' : 'bg-white'}`}
+                >
+                  <td className="py-1.5 pl-3 pr-3 text-slate-600">{row.label}</td>
+                  {vals.map((v, i) => (
+                    <td
+                      key={i}
+                      className={`py-1.5 px-3 ${
+                        vals.length > 1 && v === best
+                          ? 'font-black text-teal-700'
+                          : 'text-slate-700'
+                      }`}
+                    >
+                      {v}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
 
@@ -1178,11 +1304,11 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
               </div>
             </details>
 
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <p className="text-sm font-bold text-slate-900">
+            <div className="mt-4 rounded-xl bg-amber-400 p-4">
+              <p className="text-sm font-black uppercase tracking-wide text-slate-900">
                 Health insurance isn&apos;t in this estimate
               </p>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-slate-800">
                 Expat health cover is a separate budget line — most retirees abroad arrange it
                 before they move.
               </p>
@@ -1190,7 +1316,7 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 href={safetyWingUrl}
                 target="_blank"
                 rel="noopener noreferrer sponsored"
-                className="mt-2 inline-block text-sm font-semibold text-teal-700 hover:text-teal-800"
+                className="mt-3 inline-block rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-bold text-white hover:bg-slate-700"
               >
                 Get an expat health insurance quote →
               </a>
