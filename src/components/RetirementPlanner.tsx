@@ -340,18 +340,24 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
 
   const safetyWingUrl = `https://safetywing.com/nomad-insurance?referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador&subid=${city.slug}-planner`;
 
-  // The site's 10 scorecard categories, in the same order as the city guide pages
-  const scoreRows: { label: string; get: (d: Destination) => number }[] = [
-    { label: 'Cost of Living', get: (d) => d.cost_of_living_score },
-    { label: 'Healthcare Quality', get: (d) => d.healthcare_score },
-    { label: 'Safety & Security', get: (d) => d.safety_score },
-    { label: 'Climate & Weather', get: (d) => d.climate_score },
-    { label: 'Visa Friendliness', get: (d) => d.visa_friendliness_score },
-    { label: 'Expat Community', get: (d) => d.expat_community_score },
-    { label: 'Infrastructure', get: (d) => d.infrastructure_score },
-    { label: 'English Proficiency', get: (d) => d.english_proficiency },
-    { label: 'Entertainment & Nightlife', get: (d) => d.entertainment_nightlife_score },
-    { label: 'Dating Score', get: (d) => d.dating_score },
+  // The site's 10 scorecard categories, in the same order as the city guide pages.
+  // Home cities carry the same scores except Visa Friendliness, which does not
+  // apply to a visitor's own country (null renders as an em dash).
+  const scoreRows: {
+    label: string;
+    get: (d: Destination) => number;
+    home: (h: HomeCity) => number | null;
+  }[] = [
+    { label: 'Cost of Living', get: (d) => d.cost_of_living_score, home: (h) => h.scores.cost_of_living },
+    { label: 'Healthcare Quality', get: (d) => d.healthcare_score, home: (h) => h.scores.healthcare },
+    { label: 'Safety & Security', get: (d) => d.safety_score, home: (h) => h.scores.safety },
+    { label: 'Climate & Weather', get: (d) => d.climate_score, home: (h) => h.scores.climate },
+    { label: 'Visa Friendliness', get: (d) => d.visa_friendliness_score, home: () => null },
+    { label: 'Expat Community', get: (d) => d.expat_community_score, home: (h) => h.scores.expat_community },
+    { label: 'Infrastructure', get: (d) => d.infrastructure_score, home: (h) => h.scores.infrastructure },
+    { label: 'English Proficiency', get: (d) => d.english_proficiency, home: (h) => h.scores.english },
+    { label: 'Entertainment & Nightlife', get: (d) => d.entertainment_nightlife_score, home: (h) => h.scores.entertainment_nightlife },
+    { label: 'Dating Score', get: (d) => d.dating_score, home: (h) => h.scores.dating },
   ];
 
   const [today, setToday] = useState('');
@@ -626,7 +632,8 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
             <h3 className="text-base font-bold text-slate-900">10-category scorecard</h3>
             <p className="mt-1 text-sm text-slate-500">
               The same scores from each city&apos;s guide page, side by side — higher is better,
-              best in each row in bold. Home baselines are price-only, so they aren&apos;t scored.
+              best in each row in bold. Home cities are scored on the same scale in 9 of the 10
+              categories; Visa Friendliness doesn&apos;t apply to your own country.
             </p>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[520px] text-sm">
@@ -639,6 +646,14 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                         {city.country}
                       </span>
                     </th>
+                    {homeCity && (
+                      <th className="py-2 px-3 font-bold text-slate-900">
+                        {homeCity.city_name}
+                        <span className="block text-xs font-semibold text-teal-700">
+                          Your home base
+                        </span>
+                      </th>
+                    )}
                     {compareBuilds.map(({ dest }) => (
                       <th key={dest.slug} className="py-2 px-3 font-bold text-slate-900">
                         {dest.city_name}
@@ -651,24 +666,28 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 </thead>
                 <tbody>
                   {scoreRows.map((row) => {
-                    const vals = [
+                    const cells: (number | null)[] = [
                       row.get(city),
+                      ...(homeCity ? [row.home(homeCity)] : []),
                       ...compareBuilds.map(({ dest }) => row.get(dest)),
                     ];
-                    const best = Math.max(...vals);
+                    const nums = cells.filter((v): v is number => v != null);
+                    const best = nums.length ? Math.max(...nums) : null;
                     return (
                       <tr key={row.label} className="border-t border-slate-100">
                         <td className="py-2 pr-3 text-slate-600">{row.label}</td>
-                        {vals.map((v, i) => (
+                        {cells.map((v, i) => (
                           <td
                             key={i}
                             className={`py-2 px-3 ${
-                              vals.length > 1 && v === best
-                                ? 'font-black text-teal-700'
-                                : 'text-slate-700'
+                              v == null
+                                ? 'text-slate-400'
+                                : cells.length > 1 && v === best
+                                  ? 'font-black text-teal-700'
+                                  : 'text-slate-700'
                             }`}
                           >
-                            {v}
+                            {v == null ? '—' : v}
                           </td>
                         ))}
                       </tr>
@@ -895,14 +914,21 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
 
         <h2 className="mt-6 text-base font-black text-slate-900">10-category scorecard</h2>
         <p className="mt-0.5 text-xs text-slate-500">
-          The same scores as each city&apos;s guide page — higher is better. Home baselines are
-          price comparisons only, so they aren&apos;t scored.
+          The same scores as each city&apos;s guide page — higher is better. Home cities are
+          scored on the same scale in 9 of the 10 categories; Visa Friendliness doesn&apos;t apply
+          to your own country.
         </p>
         <table className="mt-2 w-full text-sm">
           <thead>
             <tr className="bg-slate-900 text-left align-top text-white">
               <th className="py-2 pl-3 pr-3 font-semibold text-slate-300">Category</th>
               <th className="py-2 px-3 font-bold text-white">{city.city_name}</th>
+              {homeCity && (
+                <th className="py-2 px-3 font-bold text-white">
+                  {homeCity.city_name}
+                  <span className="block text-xs font-semibold text-slate-300">Your home base</span>
+                </th>
+              )}
               {compareBuilds.map(({ dest }) => (
                 <th key={dest.slug} className="py-2 px-3 font-bold text-white">
                   {dest.city_name}
@@ -912,24 +938,31 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
           </thead>
           <tbody>
             {scoreRows.map((row, ri) => {
-              const vals = [row.get(city), ...compareBuilds.map(({ dest }) => row.get(dest))];
-              const best = Math.max(...vals);
+              const cells: (number | null)[] = [
+                row.get(city),
+                ...(homeCity ? [row.home(homeCity)] : []),
+                ...compareBuilds.map(({ dest }) => row.get(dest)),
+              ];
+              const nums = cells.filter((v): v is number => v != null);
+              const best = nums.length ? Math.max(...nums) : null;
               return (
                 <tr
                   key={row.label}
                   className={`border-b border-slate-200 ${ri % 2 ? 'bg-slate-50' : 'bg-white'}`}
                 >
                   <td className="py-1.5 pl-3 pr-3 text-slate-600">{row.label}</td>
-                  {vals.map((v, i) => (
+                  {cells.map((v, i) => (
                     <td
                       key={i}
                       className={`py-1.5 px-3 ${
-                        vals.length > 1 && v === best
-                          ? 'font-black text-teal-700'
-                          : 'text-slate-700'
+                        v == null
+                          ? 'text-slate-400'
+                          : cells.length > 1 && v === best
+                            ? 'font-black text-teal-700'
+                            : 'text-slate-700'
                       }`}
                     >
-                      {v}
+                      {v == null ? '—' : v}
                     </td>
                   ))}
                 </tr>
