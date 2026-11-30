@@ -1244,6 +1244,19 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
             />
             {pCinema !== null && <p className="text-xs text-slate-500">About {fmt(pCinema)} a ticket.</p>}
           </section>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-teal-500"
+            >
+              Save as PDF report
+            </button>
+            <span className="ml-3 text-xs text-slate-500">
+              Save this build as a PDF — costs, scorecard and savings included.
+            </span>
+          </div>
         </div>
 
         {/* ------------------------------ Summary ------------------------------ */}
