@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import type { Destination } from '@/types/destination';
 import { getDestinationHeroImage } from '@/lib/destination-media';
+import { HOME_CITIES } from '@/lib/home-cities';
+import type { HomeCity } from '@/lib/home-cities';
 
 const WEEKS_PER_MONTH = 52 / 12;
 
@@ -190,6 +192,65 @@ function buildFor(
   return { lines, total: lines.reduce((sum, l) => sum + l.amount, 0) };
 }
 
+function buildForHome(
+  h: HomeCity,
+  c: ControlDefaults
+): { lines: Array<{ label: string; amount: number }>; total: number } | null {
+  const rent = price(h.rent_1br_usd);
+  const items = h.cost_items;
+  if (rent === null || Object.values(items).every((v) => price(v) === null)) return null;
+
+  const pMeal = price(items.inexpensive_meal);
+  const pDinner = price(items.meal_for_two_midrange);
+  const eatingOut =
+    (pMeal !== null ? c.mealsOut * pMeal * WEEKS_PER_MONTH : 0) +
+    (pDinner !== null ? c.dinners * pDinner : 0);
+
+  const pCapp = price(items.cappuccino);
+  const pBeer = price(items.local_beer);
+  const coffeeDrinks =
+    (pCapp !== null ? c.cappuccinos * pCapp * WEEKS_PER_MONTH : 0) +
+    (pBeer !== null ? c.beers * pBeer * WEEKS_PER_MONTH : 0);
+
+  const pPass = price(items.transport_pass);
+  const pRide = price(items.local_ride);
+  const gettingAround =
+    c.transportMode === 'pass' && pPass !== null
+      ? pPass
+      : pRide !== null
+        ? c.rides * pRide
+        : 0;
+
+  const homeBasics =
+    (price(items.utilities_85m2) ?? 0) +
+    (price(items.internet) ?? 0) +
+    (price(items.mobile_plan) ?? 0);
+
+  const pGym = price(items.fitness_club);
+  const pCinema = price(items.cinema);
+  const healthLeisure =
+    (c.gym && pGym !== null ? pGym : 0) +
+    (pCinema !== null ? c.cinemaVisits * pCinema : 0);
+
+  const nonGrocery = rent + eatingOut + coffeeDrinks + gettingAround + homeBasics + healthLeisure;
+  const monthly = price(h.monthly_cost_usd);
+  // Where Numbeo publishes no monthly total for the home city, set the
+  // groceries allowance at 30% of the resulting build total instead of
+  // 30% of the (unknown) monthly index figure.
+  const groceries = monthly !== null ? monthly * 0.3 : (nonGrocery * 0.3) / 0.7;
+
+  const lines = [
+    { label: 'Housing', amount: rent },
+    { label: 'Eating out', amount: eatingOut },
+    { label: 'Coffee & drinks', amount: coffeeDrinks },
+    { label: 'Getting around', amount: gettingAround },
+    { label: 'Utilities, internet & phone', amount: homeBasics },
+    { label: 'Groceries & essentials', amount: groceries },
+    { label: 'Health & leisure', amount: healthLeisure },
+  ];
+  return { lines, total: lines.reduce((sum, l) => sum + l.amount, 0) };
+}
+
 const NO_DATA_NOTE = 'No local price data — included in the base allowance instead';
 
 export default function RetirementPlanner({ destinations }: { destinations: Destination[] }) {
@@ -208,6 +269,7 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
   );
 
   const [compareSlugs, setCompareSlugs] = useState<string[]>([]);
+  const [homeCountry, setHomeCountry] = useState<string>('Canada');
 
   const city = useMemo(
     () => destinations.find((d) => d.slug === slug) ?? defaultCity,
@@ -270,6 +332,12 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
     .filter((d): d is Destination => Boolean(d))
     .map((d) => ({ dest: d, build: buildFor(d, controls, false) }));
 
+  const homeCity = useMemo(
+    () => HOME_CITIES.find((h) => h.country === homeCountry) ?? null,
+    [homeCountry]
+  );
+  const homeBuild = homeCity ? buildForHome(homeCity, controls) : null;
+
   const heroImage = getDestinationHeroImage(city.slug, city.region).src;
 
   return (
@@ -283,6 +351,87 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
           {fmt(total)}<span className="text-xs font-semibold text-slate-500"> /mo</span>
         </span>
       </div>
+
+      {/* Home country baseline */}
+      <section className="mb-8 bg-white rounded-xl border border-slate-200 p-5">
+        <h2 className="text-base font-bold text-slate-900">Start here: Where do you live now?</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Pick your home country and we&apos;ll price the lifestyle you build below in its biggest
+          city too — so you can see what the same life costs at home.
+        </p>
+        <select
+          value={homeCountry}
+          onChange={(e) => setHomeCountry(e.target.value)}
+          className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+        >
+          {HOME_CITIES.map((h) => (
+            <option key={h.country} value={h.country}>
+              {h.country} — {h.city_name}
+            </option>
+          ))}
+        </select>
+        {homeCity && homeBuild ? (
+          <p className="mt-3 rounded-lg bg-teal-50 border border-teal-100 px-3 py-2.5 text-sm text-slate-700">
+            Your lifestyle in <span className="font-bold text-slate-900">{homeCity.city_name}</span>{' '}
+            costs about <span className="font-bold text-slate-900">{fmt(homeBuild.total)}/mo</span>.
+            The same build in {city.city_name} is {fmt(total)}/mo —{' '}
+            {homeBuild.total - total > 0 ? (
+              <span className="font-bold text-teal-700">
+                {fmt(homeBuild.total - total)} less every month ({fmt((homeBuild.total - total) * 12)} a
+                year)
+              </span>
+            ) : homeBuild.total - total < 0 ? (
+              <span className="font-bold text-red-600">
+                {fmt(total - homeBuild.total)} more every month
+              </span>
+            ) : (
+              <span className="font-bold text-slate-900">about the same</span>
+            )}
+            . It updates as you build below.
+          </p>
+        ) : homeCity ? (
+          <p className="mt-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-600">
+            We don&apos;t have reliable price data for {homeCity.city_name}, {homeCity.country} yet,
+            so there&apos;s no home comparison for this one — the rest of the planner works as usual.
+          </p>
+        ) : null}
+      </section>
+
+          {/* City picker */}
+          <section id="city-picker" className="scroll-mt-24 bg-white rounded-xl border border-slate-200 p-5">
+            <h2 className="text-base font-bold text-slate-900">1. Pick your city</h2>
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search 200 destinations…"
+              className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+            />
+            <div className="mt-2 max-h-60 overflow-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+              {filtered.map((d) => (
+                <button
+                  key={d.slug}
+                  type="button"
+                  onClick={() => selectCity(d)}
+                  className={`w-full text-left px-3 py-2.5 text-sm flex items-baseline justify-between gap-2 transition-colors ${
+                    d.slug === city.slug
+                      ? 'bg-teal-50 font-bold text-teal-900'
+                      : 'hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <span>
+                    {d.city_name}, {d.country}
+                  </span>
+                  <span className="text-xs text-slate-500 whitespace-nowrap">
+                    {fmt(d.monthly_cost_usd)}/mo typical
+                  </span>
+                </button>
+              ))}
+              {filtered.length === 0 && (
+                <p className="px-3 py-3 text-sm text-slate-500">No destinations match that search.</p>
+              )}
+            </div>
+          </section>
 
       {/* ------------------------------ Compare ------------------------------ */}
       <section className="mb-8 bg-white rounded-xl border border-slate-200 p-5">
@@ -321,9 +470,9 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
           ))}
         </div>
 
-        {compareBuilds.length > 0 && (
+        {(compareBuilds.length > 0 || homeBuild) && (
           <div className="mt-5 overflow-x-auto">
-            <table className="w-full text-sm min-w-[540px]">
+            <table className="w-full text-sm min-w-[640px]">
               <thead>
                 <tr className="border-b border-slate-200 text-left align-top">
                   <th className="py-2 pr-3 font-semibold text-slate-500">Your build</th>
@@ -331,6 +480,14 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                     {city.city_name}
                     <span className="block text-xs font-semibold text-slate-500">{city.country}</span>
                   </th>
+                  {homeBuild && homeCity && (
+                    <th className="py-2 px-3 font-bold text-slate-900">
+                      {homeCity.city_name}
+                      <span className="block text-xs font-semibold text-teal-700">
+                        Your home base
+                      </span>
+                    </th>
+                  )}
                   {compareBuilds.map(({ dest }) => (
                     <th key={dest.slug} className="py-2 px-3 font-bold text-slate-900">
                       {dest.city_name}
@@ -344,6 +501,11 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                   <tr key={l.label} className="border-b border-slate-100">
                     <td className="py-2 pr-3 text-slate-600">{l.label}</td>
                     <td className="py-2 px-3 font-semibold text-slate-900">{fmt(l.amount)}</td>
+                    {homeBuild && (
+                      <td className="py-2 px-3 text-slate-700">
+                        {fmt(homeBuild.lines[li]?.amount ?? 0)}
+                      </td>
+                    )}
                     {compareBuilds.map(({ dest, build }) => (
                       <td key={dest.slug} className="py-2 px-3 text-slate-700">
                         {fmt(build.lines[li]?.amount ?? 0)}
@@ -354,6 +516,26 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 <tr>
                   <td className="py-2.5 pr-3 font-bold text-slate-900">Total / month</td>
                   <td className="py-2.5 px-3 font-black text-slate-900">{fmt(total)}</td>
+                  {homeBuild && (
+                    <td className="py-2.5 px-3 align-top">
+                      <span className="font-black text-slate-900">{fmt(homeBuild.total)}</span>
+                      <span
+                        className={`block text-xs font-semibold ${
+                          homeBuild.total - total > 0
+                            ? 'text-red-600'
+                            : homeBuild.total - total < 0
+                              ? 'text-teal-600'
+                              : 'text-slate-500'
+                        }`}
+                      >
+                        {homeBuild.total - total === 0
+                          ? 'same as ' + city.city_name
+                          : homeBuild.total - total > 0
+                            ? fmt(homeBuild.total - total) + ' more'
+                            : fmt(total - homeBuild.total) + ' less'}
+                      </span>
+                    </td>
+                  )}
                   {compareBuilds.map(({ dest, build }) => {
                     const delta = build.total - total;
                     return (
@@ -394,42 +576,6 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8 items-start mt-6 lg:mt-0">
         {/* ------------------------------ Controls ------------------------------ */}
         <div className="space-y-8">
-          {/* City picker */}
-          <section id="city-picker" className="scroll-mt-24 bg-white rounded-xl border border-slate-200 p-5">
-            <h2 className="text-base font-bold text-slate-900">1. Pick your city</h2>
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search 200 destinations…"
-              className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-            />
-            <div className="mt-2 max-h-60 overflow-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
-              {filtered.map((d) => (
-                <button
-                  key={d.slug}
-                  type="button"
-                  onClick={() => selectCity(d)}
-                  className={`w-full text-left px-3 py-2.5 text-sm flex items-baseline justify-between gap-2 transition-colors ${
-                    d.slug === city.slug
-                      ? 'bg-teal-50 font-bold text-teal-900'
-                      : 'hover:bg-slate-50 text-slate-700'
-                  }`}
-                >
-                  <span>
-                    {d.city_name}, {d.country}
-                  </span>
-                  <span className="text-xs text-slate-500 whitespace-nowrap">
-                    {fmt(d.monthly_cost_usd)}/mo typical
-                  </span>
-                </button>
-              ))}
-              {filtered.length === 0 && (
-                <p className="px-3 py-3 text-sm text-slate-500">No destinations match that search.</p>
-              )}
-            </div>
-          </section>
-
           {/* Housing */}
           <section className="bg-white rounded-xl border border-slate-200 p-5">
             <h2 className="text-base font-bold text-slate-900">2. Where you&apos;ll live</h2>
@@ -672,6 +818,26 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
             </p>
             <p className="text-sm text-slate-500">{fmt(total * 12)} / year</p>
 
+            {homeCity && homeBuild && (
+              <p className="mt-3 rounded-lg bg-teal-50 border border-teal-100 px-3 py-2.5 text-xs text-slate-700">
+                Same lifestyle in {homeCity.city_name} ({homeCity.country}):{' '}
+                <span className="font-bold text-slate-900">{fmt(homeBuild.total)}/mo</span>
+                {homeBuild.total - total > 0 && (
+                  <>
+                    {' '}
+                    — you&apos;d keep{' '}
+                    <span className="font-bold text-teal-700">
+                      {fmt(homeBuild.total - total)}/mo
+                    </span>{' '}
+                    more here.
+                  </>
+                )}
+                {homeBuild.total - total < 0 && (
+                  <> — {fmt(total - homeBuild.total)}/mo more than at home.</>
+                )}
+              </p>
+            )}
+
             <div className="mt-5 space-y-3">
               {lines.map((l) => (
                 <div key={l.label}>
@@ -730,6 +896,13 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                   typical monthly cost — we don&apos;t itemize a grocery basket. Where a city has no
                   local price for an item, that item adds $0 here and is treated as covered by the
                   allowance instead.
+                </p>
+                <p>
+                  The home comparison prices the same build in the biggest city of the country you
+                  picked, from the same Numbeo price set (rent is the average of centre and
+                  outside-centre 1-bedroom rents there). Where Numbeo doesn&apos;t publish a monthly
+                  total for that city, the groceries allowance is set at 30% of the build total
+                  instead.
                 </p>
                 <p>
                   Comprehensive international health insurance is not included — budget for it
