@@ -1,0 +1,15 @@
+/* Globe popup: sit above the headline overlay, and let the dark
+   destination card be the popup (no white MapLibre frame). */
+.maplibregl-popup {
+  z-index: 40;
+}
+
+.maplibregl-popup-content {
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
+.maplibregl-popup-tip {
+  display: none;
+}

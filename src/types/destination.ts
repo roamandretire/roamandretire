@@ -7,7 +7,7 @@ export interface CostItemsBreakdown {
   cinema?: number | null;
   transport_pass?: number | null;
   transport_note?: string | null;
-  // Per-item everyday prices (USD) — stored flat alongside the anchors
+  // Per-item everyday prices (USD) â€” stored flat alongside the anchors
   inexpensive_meal?: number | null;
   meal_for_two_midrange?: number | null;
   combo_meal?: number | null;
@@ -59,6 +59,8 @@ export interface Destination {
   expat_neighborhood_3: string | null;
   slug: string;
   country_slug: string;
+  lat: number | null;
+  lng: number | null;
   as_of_date: string;
   data_notes: string | null;
   youtube_video_id: string | null;

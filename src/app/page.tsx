@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Destination } from '@/types/destination';
 import InteractiveMatrix from '@/components/InteractiveMatrix';
+import GlobeHeroSection from '@/components/GlobeHeroSection';
+import type { GlobeDestinationItem } from '@/components/GlobeExplorer';
 
 // Next.js Cache Components helper: caches database response
 async function getDestinations(): Promise<Destination[]> {
@@ -33,6 +35,61 @@ function ExplorerSkeleton() {
   );
 }
 
+// Static photo hero shown while the globe hero loads
+function HeroFallback() {
+  return (
+    <section className="relative overflow-hidden border-b border-slate-200 py-12 sm:py-16 min-h-[520px] sm:min-h-[600px] flex items-center">
+      <img
+        src="/images/hero-beach.webp"
+        alt=""
+        className="absolute inset-0 w-full h-full object-cover object-[60%_55%]"
+      />
+      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/70 via-slate-950/45 to-slate-950/70" />
+      <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/30 text-white text-xs font-semibold">
+          <span>200 Verified Global Hubs</span>
+          <span className="text-teal-300">•</span>
+          <span>Data as of Nov 2026</span>
+        </div>
+
+        <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white max-w-3xl mx-auto leading-tight">
+          The Data-Driven Index for Slow Travel & Global Living
+        </h1>
+
+        <p className="text-base sm:text-lg text-slate-200 max-w-2xl mx-auto font-normal">
+          Filter 200 international retirement and extended-stay destinations by monthly budget,
+          healthcare quality, safety scores, and verified passport stay limits.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+async function GlobeHeroContainer() {
+  const destinations = await getDestinations();
+  const globePoints: GlobeDestinationItem[] = destinations
+    .filter(
+      (d): d is Destination & { lat: number; lng: number } =>
+        typeof d.lat === 'number' &&
+        typeof d.lng === 'number' &&
+        Number.isFinite(d.lat) &&
+        Number.isFinite(d.lng)
+    )
+    .map((d) => ({
+      slug: d.slug,
+      city_name: d.city_name,
+      country: d.country,
+      region: d.region,
+      monthly_cost_usd: d.monthly_cost_usd,
+      healthcare_score: d.healthcare_score,
+      safety_score: d.safety_score,
+      lat: d.lat,
+      lng: d.lng,
+    }));
+
+  return <GlobeHeroSection destinations={globePoints} />;
+}
+
 async function ExplorerContainer() {
   const destinations = await getDestinations();
   return <InteractiveMatrix initialDestinations={destinations} />;
@@ -58,7 +115,13 @@ export default function HomePage() {
               Showdown: Chiang Mai vs Da Nang
             </a>
             <a
-              href="https://youtube.com/@RoamRetireTV"
+              href="/planner"
+              className="text-slate-600 hover:text-slate-900 hidden sm:inline-block"
+            >
+              Build Your Retirement
+            </a>
+            <a
+              href="https://youtube.com/@RoamAndRetireTV"
               target="_blank"
               rel="noopener noreferrer"
               className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg transition-colors"
@@ -69,31 +132,10 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-slate-200 py-12 sm:py-16 min-h-[520px] sm:min-h-[600px] flex items-center">
-        <img
-          src="/images/hero-beach.webp"
-          alt=""
-          className="absolute inset-0 w-full h-full object-cover object-[60%_55%]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/70 via-slate-950/45 to-slate-950/70" />
-        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/30 text-white text-xs font-semibold">
-            <span>200 Verified Global Hubs</span>
-            <span className="text-teal-300">•</span>
-            <span>Data as of Nov 2026</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white max-w-3xl mx-auto leading-tight">
-            The Data-Driven Index for Slow Travel & Global Living
-          </h1>
-
-          <p className="text-base sm:text-lg text-slate-200 max-w-2xl mx-auto font-normal">
-            Filter 200 international retirement and extended-stay destinations by monthly budget,
-            healthcare quality, safety scores, and verified passport stay limits.
-          </p>
-        </div>
-      </section>
+      {/* Interactive Globe Hero */}
+      <Suspense fallback={<HeroFallback />}>
+        <GlobeHeroContainer />
+      </Suspense>
 
       {/* Trust Strip */}
       <section className="bg-slate-50 border-b border-slate-200">
