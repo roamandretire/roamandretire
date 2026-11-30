@@ -609,6 +609,7 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
 
       {/* Print-only PDF report: off-screen on screen, the only thing that prints */}
       <style>{`
+        #planner-report, #planner-report * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
         @media print {
           body * { visibility: hidden !important; }
           #planner-report, #planner-report * { visibility: visible !important; }
@@ -620,11 +621,30 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
         aria-hidden="true"
         className="absolute left-[-9999px] top-0 w-[760px] bg-white text-slate-900"
       >
-        <p className="text-xs font-bold uppercase tracking-widest text-teal-700">Roam and Retire</p>
-        <h1 className="mt-1 text-2xl font-black">Retirement Cost Comparison</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Built at roamandretire.com/planner{today ? ` · ${today}` : ''}
-        </p>
+        <div className="overflow-hidden rounded-xl border border-slate-200">
+          <div className="flex items-center gap-3 bg-teal-700 px-5 py-4">
+            <img
+              src="/images/logo.png"
+              alt="Roam and Retire"
+              className="h-11 w-auto rounded-md bg-white p-1"
+            />
+            <div>
+              <p className="text-xl font-black leading-tight text-white">
+                Retirement Cost Comparison
+              </p>
+              <p className="text-xs text-teal-100">
+                Roam and Retire · roamandretire.com/planner{today ? ` · ${today}` : ''}
+              </p>
+            </div>
+          </div>
+          <img src={heroImage} alt={city.city_name} className="h-44 w-full object-cover" />
+          <p className="bg-slate-900 px-5 py-2 text-sm font-semibold text-white">
+            {city.city_name}, {city.country}
+            {city.monthly_cost_low_usd != null && city.monthly_cost_high_usd != null
+              ? ` — typical single retiree ${fmt(city.monthly_cost_low_usd)}–${fmt(city.monthly_cost_high_usd)}/mo on our index`
+              : ''}
+          </p>
+        </div>
 
         <p className="mt-4 text-sm text-slate-700">
           Lifestyle priced: {controls.mealsOut} inexpensive local meals/week · {controls.dinners}{' '}
@@ -635,7 +655,23 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
           visit{controls.cinemaVisits === 1 ? '' : 's'}/month.
         </p>
 
-        {homeCity && homeBuild && (
+        {homeCity && homeBuild && homeBuild.total - total > 0 && (
+          <div className="mt-4 rounded-xl bg-teal-700 px-5 py-4 text-center">
+            <p className="text-xs font-bold uppercase tracking-widest text-teal-200">
+              Your savings vs {homeCity.city_name}
+            </p>
+            <p className="mt-1 text-3xl font-black text-white">
+              You&apos;d keep {fmt(homeBuild.total - total)} more every month
+            </p>
+            <p className="mt-0.5 text-sm text-teal-100">
+              That&apos;s {fmt((homeBuild.total - total) * 12)} a year — the same lifestyle in{' '}
+              {city.city_name} for less than in {homeCity.city_name} ({fmt(homeBuild.total)}/mo at
+              home vs {fmt(total)}/mo here).
+            </p>
+          </div>
+        )}
+
+        {homeCity && homeBuild && homeBuild.total - total <= 0 && (
           <p className="mt-3 rounded-lg bg-teal-50 border border-teal-100 px-3 py-2.5 text-sm text-slate-700">
             Your lifestyle in <span className="font-bold text-slate-900">{homeCity.city_name}</span>{' '}
             ({homeCity.country}) costs about{' '}
@@ -668,30 +704,33 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
 
         <table className="mt-5 w-full text-sm">
           <thead>
-            <tr className="border-b-2 border-slate-300 text-left align-top">
-              <th className="py-2 pr-3 font-semibold text-slate-500">Your build</th>
-              <th className="py-2 px-3 font-bold text-slate-900">
+            <tr className="bg-teal-700 text-left align-top text-white">
+              <th className="py-2.5 pl-3 pr-3 font-semibold text-teal-100">Your build</th>
+              <th className="py-2.5 px-3 font-bold text-white">
                 {city.city_name}
-                <span className="block text-xs font-semibold text-slate-500">{city.country}</span>
+                <span className="block text-xs font-semibold text-teal-100">{city.country}</span>
               </th>
               {homeBuild && homeCity && (
-                <th className="py-2 px-3 font-bold text-slate-900">
+                <th className="py-2.5 px-3 font-bold text-white">
                   {homeCity.city_name}
-                  <span className="block text-xs font-semibold text-teal-700">Your home base</span>
+                  <span className="block text-xs font-semibold text-teal-100">Your home base</span>
                 </th>
               )}
               {compareBuilds.map(({ dest }) => (
-                <th key={dest.slug} className="py-2 px-3 font-bold text-slate-900">
+                <th key={dest.slug} className="py-2.5 px-3 font-bold text-white">
                   {dest.city_name}
-                  <span className="block text-xs font-semibold text-slate-500">{dest.country}</span>
+                  <span className="block text-xs font-semibold text-teal-100">{dest.country}</span>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {lines.map((l, li) => (
-              <tr key={l.label} className="border-b border-slate-200">
-                <td className="py-2 pr-3 text-slate-600">{l.label}</td>
+              <tr
+                key={l.label}
+                className={`border-b border-slate-200 ${li % 2 ? 'bg-slate-50' : 'bg-white'}`}
+              >
+                <td className="py-2 pl-3 pr-3 text-slate-600">{l.label}</td>
                 <td className="py-2 px-3 font-semibold text-slate-900">{fmt(l.amount)}</td>
                 {homeBuild && (
                   <td className="py-2 px-3 text-slate-700">
@@ -705,8 +744,8 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 ))}
               </tr>
             ))}
-            <tr>
-              <td className="py-2.5 pr-3 font-bold text-slate-900">Total / month</td>
+            <tr className="bg-teal-50">
+              <td className="py-2.5 pl-3 pr-3 font-bold text-slate-900">Total / month</td>
               <td className="py-2.5 px-3 font-black text-slate-900">{fmt(total)}</td>
               {homeBuild && (
                 <td className="py-2.5 px-3 font-black text-slate-900">{fmt(homeBuild.total)}</td>
@@ -718,7 +757,7 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
               ))}
             </tr>
             <tr>
-              <td className="py-1 pr-3 text-xs text-slate-500">Total / year</td>
+              <td className="py-1 pl-3 pr-3 text-xs text-slate-500">Total / year</td>
               <td className="py-1 px-3 text-xs text-slate-500">{fmt(total * 12)}</td>
               {homeBuild && (
                 <td className="py-1 px-3 text-xs text-slate-500">{fmt(homeBuild.total * 12)}</td>
@@ -729,8 +768,8 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 </td>
               ))}
             </tr>
-            <tr>
-              <td className="py-2 pr-3 text-xs font-semibold text-slate-500">
+            <tr className="border-t-2 border-amber-200 bg-amber-50">
+              <td className="py-2 pl-3 pr-3 text-xs font-semibold text-slate-500">
                 Difference vs {city.city_name}
               </td>
               <td className="py-2 px-3 text-xs text-slate-400">—</td>
@@ -792,6 +831,13 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
           publishes no monthly total). Comprehensive international health insurance is not included —
           budget for it separately.
         </p>
+
+        <div className="mt-5 flex items-center justify-between rounded-lg bg-slate-900 px-4 py-3">
+          <span className="text-sm font-bold text-white">Roam and Retire</span>
+          <span className="text-xs text-slate-300">
+            Compare 200 retirement destinations at roamandretire.com
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8 items-start mt-6 lg:mt-0">
