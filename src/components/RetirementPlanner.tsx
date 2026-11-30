@@ -698,6 +698,21 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
             </div>
           </div>
         )}
+        {(compareBuilds.length > 0 || homeBuild) && (
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-teal-500"
+            >
+              Save as PDF report
+            </button>
+            <span className="ml-3 text-xs text-slate-500">
+              Includes the costs, the scorecard and the savings — pick &ldquo;Save as
+              PDF&rdquo; in the print dialog.
+            </span>
+          </div>
+        )}
       </section>
 
       {/* Print-only PDF report: off-screen on screen, the only thing that prints */}
