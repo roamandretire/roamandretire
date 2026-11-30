@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { Destination } from '@/types/destination';
 import { getDestinationHeroImage } from '@/lib/destination-media';
 import { HOME_CITIES } from '@/lib/home-cities';
@@ -338,6 +338,13 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
   );
   const homeBuild = homeCity ? buildForHome(homeCity, controls) : null;
 
+  const [today, setToday] = useState('');
+  useEffect(() => {
+    setToday(
+      new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+    );
+  }, []);
+
   const heroImage = getDestinationHeroImage(city.slug, city.region).src;
 
   return (
@@ -569,9 +576,159 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 </a>
               ))}
             </div>
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-lg bg-teal-600 hover:bg-teal-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+              >
+                Save as PDF report
+              </button>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Opens your browser&apos;s print dialog — choose &quot;Save as PDF&quot;. The report
+                covers every city in this table, including your home comparison.
+              </p>
+            </div>
           </div>
         )}
       </section>
+
+      {/* Print-only PDF report: off-screen on screen, the only thing that prints */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #planner-report, #planner-report * { visibility: visible !important; }
+          #planner-report { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; }
+        }
+      `}</style>
+      <div
+        id="planner-report"
+        aria-hidden="true"
+        className="absolute left-[-9999px] top-0 w-[760px] bg-white text-slate-900"
+      >
+        <p className="text-xs font-bold uppercase tracking-widest text-teal-700">Roam and Retire</p>
+        <h1 className="mt-1 text-2xl font-black">Retirement Cost Comparison</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Built at roamandretire.com/planner{today ? ` · ${today}` : ''}
+        </p>
+
+        <p className="mt-4 text-sm text-slate-700">
+          Lifestyle priced: {controls.mealsOut} inexpensive local meals/week · {controls.dinners}{' '}
+          mid-range dinners for two/month · {controls.cappuccinos} cappuccinos/week ·{' '}
+          {controls.beers} local beers/week ·{' '}
+          {controls.transportMode === 'pass' ? 'monthly transit pass' : `${controls.rides} rides/month`}{' '}
+          · gym {controls.gym ? 'included' : 'not included'} · {controls.cinemaVisits} cinema
+          visit{controls.cinemaVisits === 1 ? '' : 's'}/month.
+        </p>
+
+        {homeCity && homeBuild && (
+          <p className="mt-3 rounded-lg bg-teal-50 border border-teal-100 px-3 py-2.5 text-sm text-slate-700">
+            Your lifestyle in <span className="font-bold text-slate-900">{homeCity.city_name}</span>{' '}
+            ({homeCity.country}) costs about{' '}
+            <span className="font-bold text-slate-900">{fmt(homeBuild.total)}/mo</span>. The same
+            build in {city.city_name} is {fmt(total)}/mo
+            {homeBuild.total - total > 0 && (
+              <>
+                {' '}
+                — <span className="font-bold text-teal-700">
+                  {fmt(homeBuild.total - total)} less every month (
+                  {fmt((homeBuild.total - total) * 12)} a year)
+                </span>
+              </>
+            )}
+            {homeBuild.total - total < 0 && (
+              <> — {fmt(total - homeBuild.total)} more every month</>
+            )}
+            .
+          </p>
+        )}
+
+        <table className="mt-5 w-full text-sm">
+          <thead>
+            <tr className="border-b-2 border-slate-300 text-left align-top">
+              <th className="py-2 pr-3 font-semibold text-slate-500">Your build</th>
+              <th className="py-2 px-3 font-bold text-slate-900">
+                {city.city_name}
+                <span className="block text-xs font-semibold text-slate-500">{city.country}</span>
+              </th>
+              {homeBuild && homeCity && (
+                <th className="py-2 px-3 font-bold text-slate-900">
+                  {homeCity.city_name}
+                  <span className="block text-xs font-semibold text-teal-700">Your home base</span>
+                </th>
+              )}
+              {compareBuilds.map(({ dest }) => (
+                <th key={dest.slug} className="py-2 px-3 font-bold text-slate-900">
+                  {dest.city_name}
+                  <span className="block text-xs font-semibold text-slate-500">{dest.country}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l, li) => (
+              <tr key={l.label} className="border-b border-slate-200">
+                <td className="py-2 pr-3 text-slate-600">{l.label}</td>
+                <td className="py-2 px-3 font-semibold text-slate-900">{fmt(l.amount)}</td>
+                {homeBuild && (
+                  <td className="py-2 px-3 text-slate-700">
+                    {fmt(homeBuild.lines[li]?.amount ?? 0)}
+                  </td>
+                )}
+                {compareBuilds.map(({ dest, build }) => (
+                  <td key={dest.slug} className="py-2 px-3 text-slate-700">
+                    {fmt(build.lines[li]?.amount ?? 0)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr>
+              <td className="py-2.5 pr-3 font-bold text-slate-900">Total / month</td>
+              <td className="py-2.5 px-3 font-black text-slate-900">{fmt(total)}</td>
+              {homeBuild && (
+                <td className="py-2.5 px-3 font-black text-slate-900">{fmt(homeBuild.total)}</td>
+              )}
+              {compareBuilds.map(({ dest, build }) => (
+                <td key={dest.slug} className="py-2.5 px-3 font-black text-slate-900">
+                  {fmt(build.total)}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <td className="py-1 pr-3 text-xs text-slate-500">Total / year</td>
+              <td className="py-1 px-3 text-xs text-slate-500">{fmt(total * 12)}</td>
+              {homeBuild && (
+                <td className="py-1 px-3 text-xs text-slate-500">{fmt(homeBuild.total * 12)}</td>
+              )}
+              {compareBuilds.map(({ dest, build }) => (
+                <td key={dest.slug} className="py-1 px-3 text-xs text-slate-500">
+                  {fmt(build.total * 12)}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+
+        <div className="mt-4 space-y-1 text-sm">
+          <p>
+            Full guide: <span className="font-semibold">roamandretire.com/city/{city.slug}</span>
+          </p>
+          {compareBuilds.map(({ dest }) => (
+            <p key={dest.slug}>
+              Full guide: <span className="font-semibold">roamandretire.com/city/{dest.slug}</span>
+            </p>
+          ))}
+        </div>
+
+        <p className="mt-5 border-t border-slate-200 pt-3 text-xs leading-relaxed text-slate-500">
+          Planning estimate, not a quote. Prices are Numbeo local prices collected in November 2026;
+          home baselines use the biggest city in the selected country, with rent as the average of
+          centre and outside-centre 1-bedroom rents. Groceries &amp; household essentials are a flat
+          allowance (30% of the city&apos;s typical monthly cost, or of the build total where Numbeo
+          publishes no monthly total). Comprehensive international health insurance is not included —
+          budget for it separately.
+        </p>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8 items-start mt-6 lg:mt-0">
         {/* ------------------------------ Controls ------------------------------ */}
