@@ -70,6 +70,8 @@ const SOURCE_ID = 'roam-destinations-source';
 const DOTS_LAYER_ID = 'roam-destinations-dots';
 const HOVER_LAYER_ID = 'roam-destinations-hover';
 const HIT_LAYER_ID = 'roam-destinations-hit';
+const LABELS_LAYER_ID = 'roam-destinations-labels';
+const SELECTED_LABEL_LAYER_ID = 'roam-destinations-label-selected';
 
 function isWebGLAvailable(): boolean {
   if (typeof window === 'undefined') return false;
@@ -125,7 +127,7 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
     const geojsonData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => {
       return {
         type: 'FeatureCollection',
-        features: validPoints.map((item) => ({
+        features: validPoints.map((item, index) => ({
           type: 'Feature',
           id: item.slug,
           geometry: {
@@ -141,6 +143,7 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
             healthcare_score: Number(item.healthcare_score) || 0,
             safety_score: Number(item.safety_score) || 0,
             cost_band: getCostBand(Number(item.monthly_cost_usd) || 0),
+            rank_index: index,
           },
         })),
       };
@@ -461,6 +464,82 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
             });
           }
 
+          // City name labels — fade in on zoom, collision-thinned so only
+          // labels that fit are drawn; index rank wins collisions.
+          if (!map.getLayer(LABELS_LAYER_ID)) {
+            map.addLayer({
+              id: LABELS_LAYER_ID,
+              type: 'symbol',
+              source: SOURCE_ID,
+              minzoom: 3.4,
+              layout: {
+                'text-field': ['get', 'city_name'],
+                'text-font': [
+                  'Montserrat SemiBold',
+                  'Open Sans Regular',
+                  'Noto Sans Regular',
+                ],
+                'text-size': [
+                  'interpolate',
+                  ['linear'],
+                  ['zoom'],
+                  3.4,
+                  10.5,
+                  6.5,
+                  13,
+                ],
+                'text-offset': [0, 1.15],
+                'text-anchor': 'top',
+                'text-padding': 3,
+                'text-allow-overlap': false,
+                'text-ignore-placement': false,
+                'symbol-sort-key': ['get', 'rank_index'],
+              },
+              paint: {
+                'text-color': '#e2e8f0',
+                'text-halo-color': 'rgba(2, 6, 23, 0.9)',
+                'text-halo-width': 1.4,
+                'text-opacity': [
+                  'interpolate',
+                  ['linear'],
+                  ['zoom'],
+                  3.4,
+                  0,
+                  4.3,
+                  1,
+                ],
+              },
+            });
+          }
+
+          // The hovered/tapped city's label — always on top, any zoom.
+          if (!map.getLayer(SELECTED_LABEL_LAYER_ID)) {
+            map.addLayer({
+              id: SELECTED_LABEL_LAYER_ID,
+              type: 'symbol',
+              source: SOURCE_ID,
+              layout: {
+                'text-field': ['get', 'city_name'],
+                'text-font': [
+                  'Montserrat SemiBold',
+                  'Open Sans Regular',
+                  'Noto Sans Regular',
+                ],
+                'text-size': 13,
+                'text-offset': [0, 1.15],
+                'text-anchor': 'top',
+                'text-allow-overlap': true,
+                'text-ignore-placement': true,
+              },
+              paint: {
+                'text-color': '#ccfbf1',
+                'text-halo-color': 'rgba(2, 6, 23, 0.95)',
+                'text-halo-width': 1.8,
+              },
+              filter: ['==', ['get', 'slug'], ''],
+            });
+          }
+
           map.on('mouseenter', HIT_LAYER_ID, (e: MapLayerMouseEvent) => {
             if (!map) return;
             stopRotationLoop();
@@ -487,6 +566,12 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
             if (typeof slugVal === 'string' && map.getLayer(HOVER_LAYER_ID)) {
               map.setFilter(HOVER_LAYER_ID, ['==', ['get', 'slug'], slugVal]);
             }
+            if (typeof slugVal === 'string' && map.getLayer(SELECTED_LABEL_LAYER_ID)) {
+              map.setFilter(SELECTED_LABEL_LAYER_ID, ['==', ['get', 'slug'], slugVal]);
+            }
+            if (typeof slugVal === 'string' && map.getLayer(LABELS_LAYER_ID)) {
+              map.setFilter(LABELS_LAYER_ID, ['!=', ['get', 'slug'], slugVal]);
+            }
           });
 
           map.on('mouseleave', HIT_LAYER_ID, () => {
@@ -494,6 +579,12 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
             map.getCanvas().style.cursor = '';
             if (map.getLayer(HOVER_LAYER_ID)) {
               map.setFilter(HOVER_LAYER_ID, ['==', ['get', 'slug'], '']);
+            }
+            if (map.getLayer(SELECTED_LABEL_LAYER_ID)) {
+              map.setFilter(SELECTED_LABEL_LAYER_ID, ['==', ['get', 'slug'], '']);
+            }
+            if (map.getLayer(LABELS_LAYER_ID)) {
+              map.setFilter(LABELS_LAYER_ID, null);
             }
             scheduleClose();
             // Resume the spin if it was on and the user has not taken over
@@ -533,6 +624,12 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
               lng,
               lat,
             });
+            if (map && map.getLayer(SELECTED_LABEL_LAYER_ID)) {
+              map.setFilter(SELECTED_LABEL_LAYER_ID, ['==', ['get', 'slug'], String(props.slug ?? '')]);
+            }
+            if (map && map.getLayer(LABELS_LAYER_ID)) {
+              map.setFilter(LABELS_LAYER_ID, ['!=', ['get', 'slug'], String(props.slug ?? '')]);
+            }
           });
 
           loadTimer = setTimeout(() => {
