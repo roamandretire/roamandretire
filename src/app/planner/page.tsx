@@ -1,0 +1,105 @@
+import { Suspense } from 'react';
+import type { Metadata } from 'next';
+import { supabase } from '@/lib/supabase';
+import type { Destination } from '@/types/destination';
+import RetirementPlanner from '@/components/RetirementPlanner';
+
+export const metadata: Metadata = {
+  title: 'Build Your Retirement — Roam and Retire',
+  description:
+    'Pick a city, tune the lifestyle, and see what your month actually costs — built from real local price data for 200 retirement destinations.',
+  openGraph: {
+    title: 'Build Your Retirement — Roam and Retire',
+    description:
+      'Pick a city, tune the lifestyle, and see what your month actually costs — built from real local price data for 200 retirement destinations.',
+    type: 'website',
+    url: 'https://roamandretire.com/planner',
+  },
+};
+
+// Next.js Cache Components helper: caches database response
+async function getDestinations(): Promise<Destination[]> {
+  'use cache';
+  const { data, error } = await supabase
+    .from('destinations')
+    .select('*')
+    .order('rank', { ascending: true });
+
+  if (error) {
+    console.error('Supabase query error:', error);
+    return [];
+  }
+
+  return (data ?? []) as Destination[];
+}
+
+function PlannerSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="h-44 bg-slate-100 rounded-xl border border-slate-200" />
+      <div className="h-44 bg-slate-100 rounded-xl border border-slate-200" />
+      <div className="h-44 bg-slate-100 rounded-xl border border-slate-200" />
+    </div>
+  );
+}
+
+async function PlannerContainer() {
+  const destinations = await getDestinations();
+  return <RetirementPlanner destinations={destinations} />;
+}
+
+export default function PlannerPage() {
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200 bg-white sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <a href="/" className="flex items-center gap-2">
+            <img src="/images/logo.png" alt="Roam and Retire" className="h-12 w-auto" />
+          </a>
+
+          <div className="flex items-center gap-4 text-xs font-semibold">
+            <a href="/" className="text-slate-600 hover:text-slate-900">
+              &larr; Back to 200 Index
+            </a>
+            <a
+              href="https://youtube.com/@RoamAndRetireTV"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg transition-colors"
+            >
+              YouTube
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">
+          Build Your Retirement
+        </h1>
+        <p className="mt-2 text-base text-slate-600 max-w-2xl">
+          Pick a city, tune the lifestyle, and see what your month actually costs — built from our
+          real local price data for 200 destinations.
+        </p>
+
+        <Suspense fallback={<PlannerSkeleton />}>
+          <PlannerContainer />
+        </Suspense>
+      </main>
+
+      <footer className="border-t border-slate-200 bg-white mt-16 py-8 text-xs text-slate-500">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div>
+            &copy; 2026 Roam and Retire. Verified relocation data.
+          </div>
+          <div className="flex items-center gap-4">
+            <a href="/about" className="hover:text-slate-800">Scoring Methodology</a>
+            <a href="/privacy" className="hover:text-slate-800">Privacy Policy</a>
+            <a href="/terms" className="hover:text-slate-800">Terms of Use</a>
+            <a href="/disclosure" className="hover:text-slate-800">FTC Disclosure</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
