@@ -316,6 +316,7 @@ const GlobeExplorer = forwardRef<GlobeExplorerHandle, GlobeExplorerProps>(
           maxZoom: 6.5,
           attributionControl: false,
           renderWorldCopies: false,
+          cooperativeGestures: true,
         });
 
         map.addControl(
