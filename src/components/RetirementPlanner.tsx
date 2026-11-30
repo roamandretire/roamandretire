@@ -338,6 +338,8 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
   );
   const homeBuild = homeCity ? buildForHome(homeCity, controls) : null;
 
+  const safetyWingUrl = `https://safetywing.com/nomad-insurance?referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador&subid=${city.slug}-planner`;
+
   const [today, setToday] = useState('');
   useEffect(() => {
     setToday(
@@ -588,6 +590,18 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 Opens your browser&apos;s print dialog — choose &quot;Save as PDF&quot;. The report
                 covers every city in this table, including your home comparison.
               </p>
+              <p className="mt-3 text-sm text-slate-600">
+                Health insurance isn&apos;t included in any of these figures —{' '}
+                <a
+                  href={safetyWingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer sponsored"
+                  className="font-semibold text-teal-700 hover:text-teal-800"
+                >
+                  get an expat health insurance quote
+                </a>{' '}
+                before you compare total budgets.
+              </p>
             </div>
           </div>
         )}
@@ -647,10 +661,7 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
           <span className="font-bold text-slate-900">Health insurance is not included</span> in any
           of these figures — budget for it separately. Most expats arrange expat health cover before
           they move; you can get a quote here:{' '}
-          <a
-            href={`https://safetywing.com/nomad-insurance?referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador&subid=${city.slug}-planner`}
-            className="font-semibold text-teal-700 underline"
-          >
+          <a href={safetyWingUrl} className="font-semibold text-teal-700 underline">
             Get an expat health insurance quote (SafetyWing)
           </a>
         </div>
@@ -1120,6 +1131,24 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                 </p>
               </div>
             </details>
+
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-sm font-bold text-slate-900">
+                Health insurance isn&apos;t in this estimate
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                Expat health cover is a separate budget line — most retirees abroad arrange it
+                before they move.
+              </p>
+              <a
+                href={safetyWingUrl}
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+                className="mt-2 inline-block text-sm font-semibold text-teal-700 hover:text-teal-800"
+              >
+                Get an expat health insurance quote →
+              </a>
+            </div>
           </div>
         </aside>
       </div>
