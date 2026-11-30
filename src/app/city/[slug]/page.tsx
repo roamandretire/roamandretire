@@ -4,6 +4,8 @@ import { supabase } from '@/lib/supabase';
 import type { Destination } from '@/types/destination';
 import { getDestinationHeroImage } from '@/lib/destination-media';
 import CityCostBreakdown from '@/components/CityCostBreakdown';
+import CityPlannerCta from '@/components/CityPlannerCta';
+import type { LiteDestination } from '@/components/CityPlannerCta';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -22,6 +24,16 @@ async function getDestination(slug: string): Promise<Destination | null> {
   }
 
   return data as Destination;
+}
+
+async function getAllDestinationsLite(): Promise<LiteDestination[]> {
+  'use cache';
+  const { data } = await supabase
+    .from('destinations')
+    .select('slug, city_name, country')
+    .order('rank', { ascending: true });
+
+  return (data ?? []) as LiteDestination[];
 }
 
 export async function generateStaticParams() {
@@ -72,6 +84,8 @@ export default async function CityPage({ params }: PageProps) {
   if (!dest) {
     notFound();
   }
+
+  const allDestinations = await getAllDestinationsLite();
 
   const heroImage = getDestinationHeroImage(dest.slug, dest.region);
 
@@ -224,15 +238,15 @@ export default async function CityPage({ params }: PageProps) {
           </div>
 
           {/* Affiliate Trigger: IPMI Placement under Healthcare */}
-          <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs bg-slate-50 p-3 rounded-lg">
-            <span className="text-slate-600">
+          <div className="pt-4 border-t border-amber-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs bg-amber-50 p-3 rounded-lg">
+            <span className="font-medium text-slate-700">
               Planning long-term healthcare in {dest.city_name}? Compare global expat medical policies:
             </span>
             <a
               href={`https://safetywing.com/nomad-insurance?referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador&subid=${dest.slug}-ipmi`}
               target="_blank"
               rel="noopener noreferrer sponsored"
-              className="font-bold text-teal-700 hover:text-teal-900 whitespace-nowrap"
+              className="rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-amber-300 whitespace-nowrap"
             >
               Check Expat Health Cover &rarr;
             </a>
@@ -277,32 +291,39 @@ export default async function CityPage({ params }: PageProps) {
         <CityCostBreakdown dest={dest} />
 
         {/* Health insurance - budget separately (SafetyWing affiliate) */}
-        <section className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+        <section className="rounded-xl bg-amber-400 p-6 sm:p-8 shadow-sm space-y-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-amber-400">
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
               </svg>
             </div>
             <div className="space-y-1">
-              <h2 className="text-base font-bold text-slate-900">Health Insurance Isn&apos;t in These Numbers</h2>
-              <p className="text-sm leading-relaxed text-slate-700">
+              <h2 className="text-base font-black uppercase tracking-wide text-slate-900">Health Insurance Is NOT in These Numbers</h2>
+              <p className="text-sm font-medium leading-relaxed text-slate-800">
                 Our monthly costs exclude international health insurance — budget for it separately. SafetyWing&apos;s Nomad Insurance is built for long stays abroad.
               </p>
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
-            <a href="https://safetywing.com/nomad-insurance?referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador" target="_blank" rel="noopener noreferrer sponsored" className="flex-1 rounded-lg bg-teal-700 px-4 py-3 text-center text-sm font-bold text-white hover:bg-teal-800">
+            <a href={`https://safetywing.com/nomad-insurance?referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador&subid=${dest.slug}-card`} target="_blank" rel="noopener noreferrer sponsored" className="flex-1 rounded-lg bg-slate-900 px-4 py-3 text-center text-sm font-bold text-white hover:bg-slate-800">
               Nomad Insurance — Travel Medical &rarr;
             </a>
-            <a href="https://explore.safetywing.com/nomad-insurance-complete?selectedPlan=NOMAD_INSURANCE_COMPLETE&referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador" target="_blank" rel="noopener noreferrer sponsored" className="flex-1 rounded-lg border border-teal-700 px-4 py-3 text-center text-sm font-bold text-teal-800 hover:bg-teal-50">
+            <a href={`https://explore.safetywing.com/nomad-insurance-complete?selectedPlan=NOMAD_INSURANCE_COMPLETE&referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador&subid=${dest.slug}-complete`} target="_blank" rel="noopener noreferrer sponsored" className="flex-1 rounded-lg bg-white px-4 py-3 text-center text-sm font-bold text-slate-900 hover:bg-amber-50">
               Nomad Insurance Complete — Full Health Cover &rarr;
             </a>
           </div>
-          <p className="text-xs text-slate-500">
-            We may earn a commission if you buy through these links, at no extra cost to you. See our <a href="/disclosure" className="underline hover:text-slate-700">affiliate disclosure</a>.
+          <p className="text-xs font-medium text-slate-700">
+            We may earn a commission if you buy through these links, at no extra cost to you. See our <a href="/disclosure" className="underline hover:text-slate-900">affiliate disclosure</a>.
           </p>
         </section>
+
+        {/* Compare & customize in the planner */}
+        <CityPlannerCta
+          currentSlug={dest.slug}
+          cityName={dest.city_name}
+          destinations={allDestinations}
+        />
 
         {/* Visa & Stay Limits + Seasonality Strip */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
