@@ -22,26 +22,39 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
   const [passportFilter, setPassportFilter] = useState<PassportFilter>('all');
   const [sortBy, setSortBy] = useState<'rank' | 'cost_asc' | 'cost_desc' | 'healthcare' | 'safety'>('rank');
 
-  // Extract unique regions dynamically
+  // Extract unique regions dynamically, with counts for the tabs
   const regions = useMemo(() => {
-    const list = Array.from(new Set(initialDestinations.map((d) => d.region))).filter(Boolean);
-    return ['All', ...list];
+    const counts = new Map<string, number>();
+    for (const d of initialDestinations) {
+      if (d.region) counts.set(d.region, (counts.get(d.region) ?? 0) + 1);
+    }
+    return [
+      { name: 'All', count: initialDestinations.length },
+      ...Array.from(counts.entries()).map(([name, count]) => ({ name, count })),
+    ];
   }, [initialDestinations]);
+
+  const searching = searchQuery.trim().length > 0;
 
   // Core Filtering Logic (Adhering to frontend_build_notes.md)
   const filteredDestinations = useMemo(() => {
     return initialDestinations.filter((item) => {
-      // 1. Search Query (matches city name, country, or slug)
+      // 1. Search Query (matches city name, country, slug, or expat neighbourhood)
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesName = item.city_name.toLowerCase().includes(q);
         const matchesCountry = item.country.toLowerCase().includes(q);
         const matchesSlug = item.slug.toLowerCase().includes(q);
-        if (!matchesName && !matchesCountry && !matchesSlug) return false;
+        const matchesHood = [
+          item.expat_neighborhood_1,
+          item.expat_neighborhood_2,
+          item.expat_neighborhood_3,
+        ].some((n) => n && n.toLowerCase().includes(q));
+        if (!matchesName && !matchesCountry && !matchesSlug && !matchesHood) return false;
       }
 
-      // 2. Region Filter
-      if (selectedRegion !== 'All' && item.region !== selectedRegion) {
+      // 2. Region Filter (a search always looks across every region)
+      if (!searchQuery.trim() && selectedRegion !== 'All' && item.region !== selectedRegion) {
         return false;
       }
 
@@ -109,17 +122,27 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
 
   return (
     <div className="space-y-8">
-      {/* Search & Top Controls */}
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-6">
+      {/* Search & Top Controls - sticky, so search and tabs stay reachable while scrolling */}
+      <div className="sticky top-16 z-20 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-md space-y-4">
         <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
           <div className="w-full md:w-96 relative">
             <input
               type="text"
-              placeholder="Search by city or country..."
+              placeholder="Search by city, country or neighbourhood..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-4 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent"
+              className="w-full px-4 py-2 pr-8 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent"
             />
+            {searching && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 px-1 text-sm font-bold text-slate-400 hover:text-slate-700"
+              >
+                &times;
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-between md:justify-end">
@@ -148,24 +171,34 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
         </div>
 
         {/* Region Filter Tabs */}
-        <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-4">
-          {regions.map((region) => (
+        <div
+          className={`flex flex-wrap gap-1.5 ${searching ? 'pointer-events-none opacity-50' : ''}`}
+        >
+          {regions.map((r) => (
             <button
-              key={region}
-              onClick={() => setSelectedRegion(region)}
+              key={r.name}
+              onClick={() => setSelectedRegion(r.name)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                selectedRegion === region
+                selectedRegion === r.name
                   ? 'bg-slate-900 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {region}
+              {r.name} <span className="opacity-70">({r.count})</span>
             </button>
           ))}
         </div>
+        {searching && (
+          <p className="text-xs text-slate-500">
+            Searching all {initialDestinations.length} destinations — clear the search to use the
+            region tabs.
+          </p>
+        )}
+      </div>
 
-        {/* Sliders & Passport Filter Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pt-2">
+      {/* Sliders & Passport Filter Grid */}
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Max Cost Slider */}
           <div className="space-y-2">
             <div className="flex justify-between text-xs font-medium text-slate-700">
@@ -251,6 +284,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
       <div className="flex justify-between items-center px-1">
         <h2 className="text-sm font-semibold text-slate-600">
           Showing <span className="text-slate-900 font-bold">{filteredDestinations.length}</span> destinations
+          {searching && <> for &ldquo;{searchQuery.trim()}&rdquo;</>}
         </h2>
       </div>
 
@@ -366,13 +400,28 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
 
       {filteredDestinations.length === 0 && (
         <div className="text-center py-16 bg-white rounded-xl border border-dashed border-slate-300">
-          <p className="text-slate-500 text-sm">No destinations match your exact criteria.</p>
-          <button
-            onClick={resetFilters}
-            className="mt-3 text-xs font-semibold text-teal-700 hover:underline"
-          >
-            Clear all filters
-          </button>
+          <p className="text-slate-500 text-sm">
+            {searching ? (
+              <>No destinations match &ldquo;{searchQuery.trim()}&rdquo;.</>
+            ) : (
+              'No destinations match your exact criteria.'
+            )}
+          </p>
+          {searching ? (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="mt-3 text-xs font-semibold text-teal-700 hover:underline"
+            >
+              Clear search
+            </button>
+          ) : (
+            <button
+              onClick={resetFilters}
+              className="mt-3 text-xs font-semibold text-teal-700 hover:underline"
+            >
+              Clear all filters
+            </button>
+          )}
         </div>
       )}
     </div>
