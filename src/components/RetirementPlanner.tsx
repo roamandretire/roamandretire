@@ -643,6 +643,18 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
           </p>
         )}
 
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-slate-700">
+          <span className="font-bold text-slate-900">Health insurance is not included</span> in any
+          of these figures — budget for it separately. Most expats arrange expat health cover before
+          they move; you can get a quote here:{' '}
+          <a
+            href={`https://safetywing.com/nomad-insurance?referenceID=26642525&campaign=website-link&utm_campaign=website-link&utm_source=26642525&utm_medium=Ambassador&subid=${city.slug}-planner`}
+            className="font-semibold text-teal-700 underline"
+          >
+            Get an expat health insurance quote (SafetyWing)
+          </a>
+        </div>
+
         <table className="mt-5 w-full text-sm">
           <thead>
             <tr className="border-b-2 border-slate-300 text-left align-top">
@@ -705,6 +717,47 @@ export default function RetirementPlanner({ destinations }: { destinations: Dest
                   {fmt(build.total * 12)}
                 </td>
               ))}
+            </tr>
+            <tr>
+              <td className="py-2 pr-3 text-xs font-semibold text-slate-500">
+                Difference vs {city.city_name}
+              </td>
+              <td className="py-2 px-3 text-xs text-slate-400">—</td>
+              {homeBuild && (
+                <td className="py-2 px-3 text-xs font-semibold">
+                  {homeBuild.total - total === 0 ? (
+                    <span className="text-slate-500">same cost</span>
+                  ) : homeBuild.total - total > 0 ? (
+                    <span className="text-red-600">
+                      {fmt(homeBuild.total - total)} more /mo ({fmt((homeBuild.total - total) * 12)}
+                      /yr)
+                    </span>
+                  ) : (
+                    <span className="text-teal-700">
+                      {fmt(total - homeBuild.total)} less /mo ({fmt((total - homeBuild.total) * 12)}
+                      /yr)
+                    </span>
+                  )}
+                </td>
+              )}
+              {compareBuilds.map(({ dest, build }) => {
+                const d = build.total - total;
+                return (
+                  <td key={dest.slug} className="py-2 px-3 text-xs font-semibold">
+                    {d === 0 ? (
+                      <span className="text-slate-500">same cost</span>
+                    ) : d > 0 ? (
+                      <span className="text-red-600">
+                        {fmt(d)} more /mo ({fmt(d * 12)}/yr)
+                      </span>
+                    ) : (
+                      <span className="text-teal-700">
+                        {fmt(-d)} less /mo ({fmt(-d * 12)}/yr)
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
             </tr>
           </tbody>
         </table>
