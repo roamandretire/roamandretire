@@ -70,6 +70,21 @@ async function getRelatedDestinations(
   return picked.slice(0, 6);
 }
 
+async function getRegionCostContext(region: string): Promise<{ average: number; count: number }> {
+  'use cache';
+  const { data } = await supabase
+    .from('destinations')
+    .select('monthly_cost_usd')
+    .eq('region', region);
+
+  const costs = ((data ?? []) as { monthly_cost_usd: number }[]).map((r) => r.monthly_cost_usd);
+  const average = costs.length
+    ? Math.round(costs.reduce((a, b) => a + b, 0) / costs.length)
+    : 0;
+
+  return { average, count: costs.length };
+}
+
 export async function generateStaticParams() {
   const { data: destinations } = await supabase
     .from('destinations')
@@ -177,16 +192,91 @@ export default async function CityPage({ params }: PageProps) {
 
   // Sparse slot rule: only mount cards for populated neighborhood columns
   const neighborhoods = [
-    { name: dest.expat_neighborhood_1, desc: dest.nbhd_1_desc },
-    { name: dest.expat_neighborhood_2, desc: dest.nbhd_2_desc },
-    { name: dest.expat_neighborhood_3, desc: dest.nbhd_3_desc },
-  ].filter((n): n is { name: string; desc: string | null } => Boolean(n.name));
+    { name: dest.expat_neighborhood_1, desc: dest.nbhd_1_desc, rentLow: dest.nbhd_1_rent_low_usd, rentHigh: dest.nbhd_1_rent_high_usd },
+    { name: dest.expat_neighborhood_2, desc: dest.nbhd_2_desc, rentLow: dest.nbhd_2_rent_low_usd, rentHigh: dest.nbhd_2_rent_high_usd },
+    { name: dest.expat_neighborhood_3, desc: dest.nbhd_3_desc, rentLow: dest.nbhd_3_rent_low_usd, rentHigh: dest.nbhd_3_rent_high_usd },
+  ].filter((n): n is { name: string; desc: string | null; rentLow: number | null; rentHigh: number | null } => Boolean(n.name));
+
+  const regionCtx = await getRegionCostContext(dest.region);
+
+  const scoreWord = (s: number): string =>
+    s >= 80 ? 'excellent' : s >= 70 ? 'strong' : s >= 55 ? 'moderate' : s >= 40 ? 'below average' : 'limited';
+
+  const sortedScores = [...scores].sort((a, b) => b.score - a.score);
+  const topScores = sortedScores.slice(0, 2);
+  const bottomScore = sortedScores[sortedScores.length - 1];
+
+  const costDiffPct = regionCtx.average
+    ? Math.round(((dest.monthly_cost_usd - regionCtx.average) / regionCtx.average) * 100)
+    : 0;
+  const costComparison = !regionCtx.average
+    ? `one of ${regionCtx.count} ${dest.region} destinations in the index`
+    : costDiffPct <= -8
+      ? `about ${Math.abs(costDiffPct)}% below the ${dest.region} average of $${regionCtx.average.toLocaleString()}`
+      : costDiffPct >= 8
+        ? `about ${costDiffPct}% above the ${dest.region} average of $${regionCtx.average.toLocaleString()}`
+        : `right around the ${dest.region} average of $${regionCtx.average.toLocaleString()}`;
+
+  const rangeSentence =
+    dest.monthly_cost_low_usd != null && dest.monthly_cost_high_usd != null
+      ? ` Researched budgets run from $${dest.monthly_cost_low_usd.toLocaleString()} to $${dest.monthly_cost_high_usd.toLocaleString()}+ a month depending on neighbourhood and lifestyle.`
+      : '';
+
+  const overviewP1 = `${dest.city_name} ranks #${dest.rank} of the 200 destinations in our retirement index. A typical single-retiree month here runs about $${dest.monthly_cost_usd.toLocaleString()} — ${costComparison}.${rangeSentence}`;
+  const overviewP2 = `On the 10-category scorecard, ${dest.city_name}'s strongest marks are ${topScores[0].label} (${topScores[0].score}/100) and ${topScores[1].label} (${topScores[1].score}/100); its weakest is ${bottomScore.label} (${bottomScore.score}/100). The main local language is ${dest.national_language}, and peak season runs ${dest.peak_season}.`;
+
+  const nbhdAnswerParts = neighborhoods.map((n) =>
+    n.rentLow != null && n.rentHigh != null
+      ? `${n.name} (one-bedroom rents about $${n.rentLow.toLocaleString()}-$${n.rentHigh.toLocaleString()}/mo)`
+      : n.name
+  );
+
+  const faqs: { q: string; a: string }[] = [
+    {
+      q: `How much does it cost to retire in ${dest.city_name}?`,
+      a: `A typical single-retiree month in ${dest.city_name} runs about $${dest.monthly_cost_usd.toLocaleString()}.${rangeSentence} The figure is built on a citywide average one-bedroom rent plus everyday living costs, and it does not include international health insurance, which should be budgeted separately.`,
+    },
+    {
+      q: `How long can Canadians and Americans stay in ${dest.country}?`,
+      a: `On a standard tourist entry, Canadian passport holders get ${dest.tourist_stay_days_ca} days without extension and US passport holders get ${dest.tourist_stay_days_us} days. ${dest.visa_ease}`,
+    },
+    {
+      q: `Is ${dest.city_name} safe for retirees?`,
+      a: `${dest.city_name} scores ${dest.safety_score}/100 for safety and security in our index — a ${scoreWord(dest.safety_score)} mark. That is a citywide average; as anywhere, specific neighbourhoods vary, and the expat areas profiled on this page are the established residential hubs.`,
+    },
+    {
+      q: `How good is healthcare in ${dest.city_name}?`,
+      a: `Healthcare quality scores ${dest.healthcare_score}/100 in our index — a ${scoreWord(dest.healthcare_score)} mark. Our monthly cost figures exclude international health insurance, so plan on separate cover for hospital care and medical evacuation.`,
+    },
+    {
+      q: `What are the best neighbourhoods for expats in ${dest.city_name}?`,
+      a: `The established expat areas are ${nbhdAnswerParts.join(', ')}. Each is profiled in the neighbourhoods section above with what it is like to live there.`,
+    },
+    {
+      q: `When is the best time of year to live in ${dest.city_name}?`,
+      a: `Peak season in ${dest.city_name} runs ${dest.peak_season}, with shoulder season ${dest.shoulder_season} and off season ${dest.off_season}. Climate scores ${dest.climate_score}/100 in our index — a ${scoreWord(dest.climate_score)} mark.`,
+    },
+  ];
+
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
       {/* Top Navigation */}
       <header className="border-b border-slate-200 bg-white sticky top-0 z-30">
@@ -327,6 +417,15 @@ export default async function CityPage({ params }: PageProps) {
               Check Expat Health Cover &rarr;
             </a>
           </div>
+        </section>
+
+        {/* Overview — prose summary built from this city's own index data */}
+        <section className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-3">
+          <h2 className="text-xl font-bold text-slate-900">
+            Retiring in {dest.city_name}: The Short Version
+          </h2>
+          <p className="text-sm text-slate-600 leading-relaxed">{overviewP1}</p>
+          <p className="text-sm text-slate-600 leading-relaxed">{overviewP2}</p>
         </section>
 
         {/* YouTube Video Embed — high placement, right after the scorecard (renders only when a video exists) */}
@@ -496,6 +595,21 @@ export default async function CityPage({ params }: PageProps) {
 
           </section>
         </div>
+
+        {/* FAQ — answers built from this city's own index data */}
+        <section className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+          <h2 className="text-xl font-bold text-slate-900">
+            {dest.city_name} Retirement FAQ
+          </h2>
+          <div className="space-y-4">
+            {faqs.map((f) => (
+              <div key={f.q} className="border-b border-slate-100 pb-4 last:border-0 last:pb-0">
+                <h3 className="text-sm font-bold text-slate-900">{f.q}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed mt-1">{f.a}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {/* Related destinations — internal links to sibling cities */}
         {related.length > 0 ? (
