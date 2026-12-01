@@ -253,6 +253,110 @@ function buildForHome(
 
 const NO_DATA_NOTE = 'No local price data — included in the base allowance instead';
 
+interface SearchOption {
+  value: string;
+  label: string;
+  hint?: string;
+}
+
+// Type-to-search single-select used for the long lists on this page (compare
+// cities, home country). A plain <select> with ~200 options is unusable on a
+// phone; this mirrors the main city picker's search behaviour in a compact
+// control: focus it, type to filter, tap a result.
+function SearchSelect({
+  options,
+  value,
+  onChange,
+  placeholder,
+  clearable = false,
+}: {
+  options: SearchOption[];
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  clearable?: boolean;
+}) {
+  const [text, setText] = useState<string | null>(null); // null = not editing
+  const [open, setOpen] = useState(false);
+  const selected = options.find((o) => o.value === value) ?? null;
+  const shown = text ?? selected?.label ?? '';
+  const q = (text ?? '').trim().toLowerCase();
+  const matches = !open
+    ? []
+    : q
+      ? options.filter((o) => o.label.toLowerCase().includes(q))
+      : options;
+
+  return (
+    <div className="relative">
+      <input
+        type="text"
+        value={shown}
+        placeholder={placeholder}
+        onFocus={() => {
+          setText('');
+          setOpen(true);
+        }}
+        onChange={(e) => {
+          setText(e.target.value);
+          setOpen(true);
+        }}
+        onBlur={() => {
+          setTimeout(() => {
+            setOpen(false);
+            setText(null);
+          }, 150);
+        }}
+        className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+      />
+      {clearable && value && (
+        <button
+          type="button"
+          aria-label="Clear selection"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            onChange('');
+            setText(null);
+            setOpen(false);
+          }}
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-1.5 text-base leading-none text-slate-400 hover:text-slate-700"
+        >
+          &times;
+        </button>
+      )}
+      {open && (
+        <div className="absolute z-30 mt-1 w-full max-h-60 overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg divide-y divide-slate-100">
+          {matches.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onChange(o.value);
+                setText(null);
+                setOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2.5 text-sm flex items-baseline justify-between gap-2 transition-colors ${
+                o.value === value
+                  ? 'bg-teal-50 font-bold text-teal-900'
+                  : 'hover:bg-slate-50 text-slate-700'
+              }`}
+            >
+              <span>{o.label}</span>
+              {o.hint && (
+                <span className="text-xs text-slate-500 whitespace-nowrap">{o.hint}</span>
+              )}
+            </button>
+          ))}
+          {matches.length === 0 && (
+            <p className="px-3 py-3 text-sm text-slate-500">No matches for that search.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function RetirementPlanner({
   destinations,
   initialCitySlug,
@@ -402,17 +506,19 @@ export default function RetirementPlanner({
           Pick your home country and we&apos;ll price the lifestyle you build below in its biggest
           city too — so you can see what the same life costs at home.
         </p>
-        <select
-          value={homeCountry}
-          onChange={(e) => setHomeCountry(e.target.value)}
-          className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-        >
-          {HOME_CITIES.map((h) => (
-            <option key={h.country} value={h.country}>
-              {h.country} — {h.city_name}
-            </option>
-          ))}
-        </select>
+        <div className="mt-3">
+          <SearchSelect
+            placeholder="Search your home country…"
+            value={homeCountry}
+            options={HOME_CITIES.map((h) => ({
+              value: h.country,
+              label: `${h.country} — ${h.city_name}`,
+            }))}
+            onChange={(v) => {
+              if (v) setHomeCountry(v);
+            }}
+          />
+        </div>
         {homeCity && homeBuild ? (
           <p className="mt-3 rounded-lg bg-teal-50 border border-teal-100 px-3 py-2.5 text-sm text-slate-700">
             Your lifestyle in <span className="font-bold text-slate-900">{homeCity.city_name}</span>{' '}
@@ -486,11 +592,19 @@ export default function RetirementPlanner({
         </p>
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[0, 1].map((i) => (
-            <select
+            <SearchSelect
               key={i}
+              clearable
+              placeholder={i === 0 ? 'Compare with… search cities' : 'Add another city… search'}
               value={effectiveCompareSlugs[i] ?? ''}
-              onChange={(e) => {
-                const v = e.target.value;
+              options={destinations
+                .filter((d) => d.slug !== city.slug && d.slug !== effectiveCompareSlugs[1 - i])
+                .map((d) => ({
+                  value: d.slug,
+                  label: `${d.city_name}, ${d.country}`,
+                  hint: `${fmt(d.monthly_cost_usd)}/mo typical`,
+                }))}
+              onChange={(v) => {
                 setCompareSlugs((prev) => {
                   const base = prev.filter((cs) => cs !== city.slug);
                   const next = [...base];
@@ -499,17 +613,7 @@ export default function RetirementPlanner({
                   return [...new Set(next.filter(Boolean))];
                 });
               }}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-            >
-              <option value="">{i === 0 ? 'Compare with…' : 'Add another city…'}</option>
-              {destinations
-                .filter((d) => d.slug !== city.slug)
-                .map((d) => (
-                  <option key={d.slug} value={d.slug}>
-                    {d.city_name}, {d.country} — {fmt(d.monthly_cost_usd)}/mo typical
-                  </option>
-                ))}
-            </select>
+            />
           ))}
         </div>
 
