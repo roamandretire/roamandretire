@@ -21,6 +21,9 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
   const [minEnglishProficiency, setMinEnglishProficiency] = useState<number>(0);
   const [passportFilter, setPassportFilter] = useState<PassportFilter>('all');
   const [sortBy, setSortBy] = useState<'rank' | 'cost_asc' | 'cost_desc' | 'healthcare' | 'safety'>('rank');
+  // Mobile slider lock: on touch screens a slider stays covered (inert) until it is
+  // deliberately tapped, so a scrolling thumb can never drag it. Desktop is unaffected.
+  const [armedSlider, setArmedSlider] = useState<string | null>(null);
 
   // Extract unique regions dynamically, with counts for the tabs
   const regions = useMemo(() => {
@@ -292,7 +295,8 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               <span>Max Monthly Cost</span>
               <span className="font-bold text-teal-700">${maxMonthlyCost.toLocaleString()} / mo</span>
             </div>
-            <input
+            <div className="relative py-2.5 -my-1.5">
+              <input
               type="range"
               min="500"
               max="3500"
@@ -301,6 +305,24 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               onChange={(e) => setMaxMonthlyCost(Number(e.target.value))}
               className="w-full accent-teal-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
             />
+              {armedSlider !== 'cost' && (
+                <button
+                  type="button"
+                  aria-label="Tap to adjust max monthly cost"
+                  onClick={() => setArmedSlider('cost')}
+                  className="absolute inset-0 h-full w-full md:hidden"
+                />
+              )}
+            </div>
+            {armedSlider === 'cost' && (
+              <button
+                type="button"
+                onClick={() => setArmedSlider(null)}
+                className="text-[10px] font-semibold text-teal-700 underline md:hidden"
+              >
+                Done — lock this slider
+              </button>
+            )}
             <div className="flex justify-between text-[10px] text-slate-400">
               <span>$500</span>
               <span>$3,500+</span>
@@ -313,7 +335,8 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               <span>Min Healthcare</span>
               <span className="font-bold text-teal-700">{minHealthcareScore}+</span>
             </div>
-            <input
+            <div className="relative py-2.5 -my-1.5">
+              <input
               type="range"
               min="0"
               max="95"
@@ -322,6 +345,24 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               onChange={(e) => setMinHealthcareScore(Number(e.target.value))}
               className="w-full accent-teal-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
             />
+              {armedSlider !== 'health' && (
+                <button
+                  type="button"
+                  aria-label="Tap to adjust minimum healthcare score"
+                  onClick={() => setArmedSlider('health')}
+                  className="absolute inset-0 h-full w-full md:hidden"
+                />
+              )}
+            </div>
+            {armedSlider === 'health' && (
+              <button
+                type="button"
+                onClick={() => setArmedSlider(null)}
+                className="text-[10px] font-semibold text-teal-700 underline md:hidden"
+              >
+                Done — lock this slider
+              </button>
+            )}
             <div className="flex justify-between text-[10px] text-slate-400">
               <span>Any</span>
               <span>95+</span>
@@ -334,7 +375,8 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               <span>Min Safety</span>
               <span className="font-bold text-teal-700">{minSafetyScore}+</span>
             </div>
-            <input
+            <div className="relative py-2.5 -my-1.5">
+              <input
               type="range"
               min="0"
               max="95"
@@ -343,6 +385,24 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               onChange={(e) => setMinSafetyScore(Number(e.target.value))}
               className="w-full accent-teal-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
             />
+              {armedSlider !== 'safety' && (
+                <button
+                  type="button"
+                  aria-label="Tap to adjust minimum safety score"
+                  onClick={() => setArmedSlider('safety')}
+                  className="absolute inset-0 h-full w-full md:hidden"
+                />
+              )}
+            </div>
+            {armedSlider === 'safety' && (
+              <button
+                type="button"
+                onClick={() => setArmedSlider(null)}
+                className="text-[10px] font-semibold text-teal-700 underline md:hidden"
+              >
+                Done — lock this slider
+              </button>
+            )}
             <div className="flex justify-between text-[10px] text-slate-400">
               <span>Any</span>
               <span>95+</span>
