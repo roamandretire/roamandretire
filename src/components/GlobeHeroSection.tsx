@@ -53,7 +53,7 @@ export default function GlobeHeroSection({ destinations }: Props) {
               href="/planner"
               className="bg-white/10 hover:bg-white/20 border border-white/30 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
             >
-              Build Your Retirement →
+              Compare Destinations →
             </Link>
           </div>
         </div>
