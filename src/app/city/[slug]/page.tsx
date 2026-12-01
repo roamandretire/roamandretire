@@ -434,7 +434,7 @@ export default async function CityPage({ params }: PageProps) {
             <h2 className="text-xl font-bold text-slate-900">Video Walkthrough &amp; On-the-Ground Dossier</h2>
             <div className="aspect-video w-full rounded-lg overflow-hidden border border-slate-200">
               <iframe
-                src={`https://www.youtube.com/embed/${dest.youtube_video_id}`}
+                src={`https://www.youtube.com/embed/${dest.youtube_video_id}?autoplay=1&mute=1&playsinline=1`}
                 title={`${dest.city_name} Relocation Breakdown`}
                 className="w-full h-full"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
