@@ -36,6 +36,40 @@ async function getAllDestinationsLite(): Promise<LiteDestination[]> {
   return (data ?? []) as LiteDestination[];
 }
 
+async function getRelatedDestinations(
+  country: string,
+  region: string,
+  slug: string
+): Promise<Destination[]> {
+  'use cache';
+  const picked: Destination[] = [];
+
+  const { data: sameCountry } = await supabase
+    .from('destinations')
+    .select('*')
+    .eq('country', country)
+    .neq('slug', slug)
+    .order('rank', { ascending: true })
+    .limit(6);
+
+  picked.push(...(((sameCountry ?? []) as Destination[])));
+
+  if (picked.length < 6) {
+    const { data: sameRegion } = await supabase
+      .from('destinations')
+      .select('*')
+      .eq('region', region)
+      .neq('country', country)
+      .neq('slug', slug)
+      .order('rank', { ascending: true })
+      .limit(6 - picked.length);
+
+    picked.push(...(((sameRegion ?? []) as Destination[])));
+  }
+
+  return picked.slice(0, 6);
+}
+
 export async function generateStaticParams() {
   const { data: destinations } = await supabase
     .from('destinations')
@@ -64,15 +98,33 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const title = `${dest.city_name}, ${dest.country} Cost of Living & Expat Guide | Roam and Retire`;
   const description = `Retire or slow-travel in ${dest.city_name}, ${dest.country} for $${dest.monthly_cost_usd}/mo. Healthcare score: ${dest.healthcare_score}/100, safety: ${dest.safety_score}/100. Top expat areas: ${neighborhoods}.`;
+  const canonical = `https://www.roamandretire.com/city/${dest.slug}`;
+  const hero = getDestinationHeroImage(dest.slug, dest.region);
 
   return {
     title,
     description,
+    alternates: {
+      canonical,
+    },
     openGraph: {
       title,
       description,
       type: 'article',
-      url: `https://roamandretire.com/city/${dest.slug}`,
+      url: canonical,
+      siteName: 'Roam and Retire',
+      images: [
+        {
+          url: hero.src,
+          alt: `${dest.city_name}, ${dest.country} — retirement cost of living guide`,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [hero.src],
     },
   };
 }
@@ -86,8 +138,28 @@ export default async function CityPage({ params }: PageProps) {
   }
 
   const allDestinations = await getAllDestinationsLite();
+  const related = await getRelatedDestinations(dest.country, dest.region, dest.slug);
 
   const heroImage = getDestinationHeroImage(dest.slug, dest.region);
+
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Retirement Destinations',
+        item: 'https://www.roamandretire.com/',
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: `${dest.city_name}, ${dest.country}`,
+        item: `https://www.roamandretire.com/city/${dest.slug}`,
+      },
+    ],
+  };
 
   // 10 Metric / Score Axes mapped to display labels
   const scores = [
@@ -112,6 +184,10 @@ export default async function CityPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       {/* Top Navigation */}
       <header className="border-b border-slate-200 bg-white sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -420,6 +496,49 @@ export default async function CityPage({ params }: PageProps) {
 
           </section>
         </div>
+
+        {/* Related destinations — internal links to sibling cities */}
+        {related.length > 0 ? (
+          <section className="mt-12">
+            <h2 className="text-xl font-bold text-slate-900">
+              More Destinations Like {dest.city_name}
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              Other retirement destinations in {dest.country}
+              {related.some((r) => r.country !== dest.country) ? ` and the wider ${dest.region} region` : ''}, ranked by our index.
+            </p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
+              {related.map((r) => {
+                const img = getDestinationHeroImage(r.slug, r.region);
+                return (
+                  <a
+                    key={r.slug}
+                    href={`/city/${r.slug}`}
+                    className="block bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-teal-600 hover:shadow-md transition"
+                  >
+                    <img
+                      src={img.src}
+                      alt={`${r.city_name}, ${r.country} — retirement destination`}
+                      className="h-32 w-full object-cover"
+                      loading="lazy"
+                    />
+                    <div className="p-4">
+                      <div className="font-bold text-slate-900">
+                        {r.city_name}, {r.country}
+                      </div>
+                      <div className="text-teal-700 font-semibold text-sm mt-0.5">
+                        ${r.monthly_cost_usd.toLocaleString()}/mo typical cost
+                      </div>
+                      <div className="text-xs text-slate-500 mt-1">
+                        Rank #{r.rank} of 200 · Healthcare {r.healthcare_score}/100 · Safety {r.safety_score}/100
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         {/* Video Dossier placeholder (bottom slot — only shown when this city has no video yet) */}
         {!dest.youtube_video_id ? (

@@ -4,16 +4,36 @@ import { supabase } from '@/lib/supabase';
 import type { Destination } from '@/types/destination';
 import RetirementPlanner from '@/components/RetirementPlanner';
 
+const PLANNER_TITLE = 'Build Your Retirement — Roam and Retire';
+const PLANNER_DESCRIPTION =
+  'Pick a city, tune the lifestyle, and see what your month actually costs — built from real local price data for 200 retirement destinations.';
+
 export const metadata: Metadata = {
-  title: 'Build Your Retirement — Roam and Retire',
-  description:
-    'Pick a city, tune the lifestyle, and see what your month actually costs — built from real local price data for 200 retirement destinations.',
+  title: PLANNER_TITLE,
+  description: PLANNER_DESCRIPTION,
+  alternates: {
+    canonical: 'https://www.roamandretire.com/planner',
+  },
   openGraph: {
-    title: 'Build Your Retirement — Roam and Retire',
-    description:
-      'Pick a city, tune the lifestyle, and see what your month actually costs — built from real local price data for 200 retirement destinations.',
+    title: PLANNER_TITLE,
+    description: PLANNER_DESCRIPTION,
     type: 'website',
-    url: 'https://roamandretire.com/planner',
+    url: 'https://www.roamandretire.com/planner',
+    siteName: 'Roam and Retire',
+    images: [
+      {
+        url: '/og-default.jpg',
+        width: 1200,
+        height: 630,
+        alt: 'Roam and Retire — Build Your Retirement planner',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: PLANNER_TITLE,
+    description: PLANNER_DESCRIPTION,
+    images: ['/og-default.jpg'],
   },
 };
 

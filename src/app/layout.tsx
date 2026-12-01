@@ -20,9 +20,58 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_TITLE = "Roam and Retire | Retire Abroad City Costs & Guides";
+const SITE_DESCRIPTION =
+  "Compare 200 retirement destinations worldwide: monthly costs, neighbourhood rents, visas and expat life, researched city by city.";
+
 export const metadata: Metadata = {
-  title: "Roam and Retire | Retire Abroad City Costs & Guides",
-  description: "Compare 200 retirement destinations worldwide: monthly costs, neighbourhood rents, visas and expat life, researched city by city.",
+  metadataBase: new URL("https://www.roamandretire.com"),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://www.roamandretire.com/",
+    siteName: "Roam and Retire",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: "/og-default.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Roam and Retire — compare 200 retirement destinations worldwide",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ["/og-default.jpg"],
+  },
+};
+
+const siteJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      name: "Roam and Retire",
+      url: "https://www.roamandretire.com/",
+      email: "hello@roamandretire.com",
+      slogan: "Explore, relax, and thrive.",
+      sameAs: ["https://youtube.com/@RoamRetireTV"],
+    },
+    {
+      "@type": "WebSite",
+      name: "Roam and Retire",
+      url: "https://www.roamandretire.com/",
+    },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -32,6 +81,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
+        />
         <Script
           src="https://www.googletagmanager.com/gtm.js?id=GTM-NRLVM8V7"
           strategy="afterInteractive"
