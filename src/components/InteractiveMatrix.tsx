@@ -10,6 +10,10 @@ interface Props {
 
 type PassportFilter = 'all' | 'ca_90' | 'ca_180' | 'us_90' | 'us_180';
 
+// Stay values are sometimes a bare number of days ("90") and sometimes a full
+// phrase ("90 (eVisa)", "Unlimited"). Only bare numbers get the "d" suffix.
+const formatStay = (v: string) => (/^\d+$/.test(v.trim()) ? `${v.trim()}d` : v);
+
 export default function InteractiveMatrix({ initialDestinations }: Props) {
   // Search & Filter States
   const [searchQuery, setSearchQuery] = useState('');
@@ -526,10 +530,10 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-slate-700">Stay:</span>
                 <span className="text-[11px] text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
-                  CA: {dest.tourist_stay_days_ca}d
+                  CA: {formatStay(dest.tourist_stay_days_ca)}
                 </span>
                 <span className="text-[11px] text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
-                  US: {dest.tourist_stay_days_us === 'Unlimited' ? 'Unlimited' : `${dest.tourist_stay_days_us}d`}
+                  US: {formatStay(dest.tourist_stay_days_us)}
                 </span>
               </div>
 

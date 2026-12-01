@@ -109,12 +109,6 @@ export default function HomePage() {
 
           <div className="flex items-center gap-4 text-xs font-semibold">
             <a
-              href="/compare/chiang-mai-vs-da-nang"
-              className="text-slate-600 hover:text-slate-900 hidden sm:inline-block"
-            >
-              Showdown: Chiang Mai vs Da Nang
-            </a>
-            <a
               href="/planner"
               className="text-slate-600 hover:text-slate-900 hidden sm:inline-block"
             >
