@@ -112,7 +112,7 @@ export default function HomePage() {
               href="/planner"
               className="text-slate-600 hover:text-slate-900 hidden sm:inline-block"
             >
-              Build Your Retirement
+              Compare Destinations & Plan Your Life Abroad
             </a>
             <a
               href="https://youtube.com/@RoamRetireTV"

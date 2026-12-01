@@ -4,9 +4,9 @@ import { supabase } from '@/lib/supabase';
 import type { Destination } from '@/types/destination';
 import RetirementPlanner from '@/components/RetirementPlanner';
 
-const PLANNER_TITLE = 'Build Your Retirement — Roam and Retire';
+const PLANNER_TITLE = 'Compare Destinations & Plan Your Life Abroad — Roam and Retire';
 const PLANNER_DESCRIPTION =
-  'Pick a city, tune the lifestyle, and see what your month actually costs — built from real local price data for 200 retirement destinations.';
+  'Pick a city, tune the lifestyle, and see what your month actually costs — built from real local price data for 200 destinations worldwide.';
 
 export const metadata: Metadata = {
   title: PLANNER_TITLE,
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
         url: '/og-default.jpg',
         width: 1200,
         height: 630,
-        alt: 'Roam and Retire — Build Your Retirement planner',
+        alt: 'Roam and Retire — Compare Destinations & Plan Your Life Abroad planner',
       },
     ],
   },
@@ -110,7 +110,7 @@ export default function PlannerPage({
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">
-          Build Your Retirement
+          Compare Destinations & Plan Your Life Abroad
         </h1>
         <p className="mt-2 text-base text-slate-600 max-w-2xl">
           Pick a city, tune the lifestyle, and see what your month actually costs — built from our
