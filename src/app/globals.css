@@ -31,3 +31,9 @@ h2 {
   font-family: var(--font-display), Georgia, "Times New Roman", serif;
   letter-spacing: -0.015em;
 }
+
+/* Range sliders (homepage filters + planner): a vertical touch must scroll the
+   page, not drag the slider. Only a deliberate horizontal slide moves a slider. */
+input[type="range"] {
+  touch-action: pan-y;
+}
