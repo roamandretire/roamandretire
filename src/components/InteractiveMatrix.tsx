@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import type { Destination } from '@/types/destination';
 import { getDestinationHeroImage } from '@/lib/destination-media';
 
@@ -35,6 +35,60 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
   }, [initialDestinations]);
 
   const searching = searchQuery.trim().length > 0;
+
+  // Mobile region rail — slide-to-select. On touch screens the region pills in the
+  // sticky bar were too easy to hit by accident while scrolling, which silently
+  // limited the list. On mobile the pills now live in a horizontal rail: you slide
+  // the strip and the region that settles in the middle is the one that applies.
+  // A plain tap slides that region to the middle first, then it applies.
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const railSettleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const railProgrammatic = useRef(false);
+
+  const centerRailOnRegion = useCallback((regionName: string, smooth: boolean) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    let pill: HTMLElement | null = null;
+    rail.querySelectorAll<HTMLElement>('[data-region]').forEach((el) => {
+      if (el.dataset.region === regionName) pill = el;
+    });
+    if (!pill) return;
+    const el: HTMLElement = pill;
+    railProgrammatic.current = true;
+    rail.scrollTo({
+      left: el.offsetLeft - rail.clientWidth / 2 + el.offsetWidth / 2,
+      behavior: smooth ? 'smooth' : 'auto',
+    });
+    window.setTimeout(() => {
+      railProgrammatic.current = false;
+    }, smooth ? 500 : 80);
+  }, []);
+
+  const handleRailScroll = () => {
+    if (railProgrammatic.current) return;
+    if (railSettleTimer.current) clearTimeout(railSettleTimer.current);
+    railSettleTimer.current = setTimeout(() => {
+      const rail = railRef.current;
+      if (!rail) return;
+      const center = rail.scrollLeft + rail.clientWidth / 2;
+      let best: string | null = null;
+      let bestDist = Infinity;
+      rail.querySelectorAll<HTMLElement>('[data-region]').forEach((el) => {
+        const c = el.offsetLeft + el.offsetWidth / 2;
+        const d = Math.abs(c - center);
+        if (d < bestDist) {
+          bestDist = d;
+          best = el.dataset.region ?? null;
+        }
+      });
+      if (best && best !== selectedRegion) setSelectedRegion(best);
+    }, 140);
+  };
+
+  // Keep the rail centred on the active region (also snaps a slid-to region into place)
+  useEffect(() => {
+    centerRailOnRegion(selectedRegion, true);
+  }, [centerRailOnRegion, selectedRegion]);
 
   // Core Filtering Logic (Adhering to frontend_build_notes.md)
   const filteredDestinations = useMemo(() => {
@@ -170,9 +224,9 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
           </div>
         </div>
 
-        {/* Region Filter Tabs */}
+        {/* Region Filter Tabs — desktop: plain tap pills */}
         <div
-          className={`flex flex-wrap gap-1.5 ${searching ? 'pointer-events-none opacity-50' : ''}`}
+          className={`hidden md:flex flex-wrap gap-1.5 ${searching ? 'pointer-events-none opacity-50' : ''}`}
         >
           {regions.map((r) => (
             <button
@@ -187,6 +241,39 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               {r.name} <span className="opacity-70">({r.count})</span>
             </button>
           ))}
+        </div>
+        {/* Region rail — mobile only: slide to select, so a scrolling brush can't change the region */}
+        <div className="md:hidden">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1.5">
+            Slide to choose a region
+          </div>
+          <div
+            ref={railRef}
+            onScroll={handleRailScroll}
+            className={`flex items-center gap-1.5 overflow-x-auto pb-1 select-none [&::-webkit-scrollbar]:hidden ${searching ? 'pointer-events-none opacity-50' : ''}`}
+            style={{ scrollbarWidth: 'none', touchAction: 'pan-x pan-y', overscrollBehaviorX: 'contain' }}
+          >
+            <div className="flex-none w-[36%]" aria-hidden="true" />
+            {regions.map((r) => (
+              <button
+                key={r.name}
+                type="button"
+                data-region={r.name}
+                onClick={() => {
+                  setSelectedRegion(r.name);
+                  centerRailOnRegion(r.name, true);
+                }}
+                className={`flex-none px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                  selectedRegion === r.name
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {r.name} <span className="opacity-70">({r.count})</span>
+              </button>
+            ))}
+            <div className="flex-none w-[36%]" aria-hidden="true" />
+          </div>
         </div>
         {searching && (
           <p className="text-xs text-slate-500">
