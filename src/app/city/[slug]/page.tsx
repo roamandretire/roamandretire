@@ -253,6 +253,22 @@ export default async function CityPage({ params }: PageProps) {
           </div>
         </section>
 
+        {/* YouTube Video Embed — high placement, right after the scorecard (renders only when a video exists) */}
+        {dest.youtube_video_id ? (
+          <section className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+            <h2 className="text-xl font-bold text-slate-900">Video Walkthrough &amp; On-the-Ground Dossier</h2>
+            <div className="aspect-video w-full rounded-lg overflow-hidden border border-slate-200">
+              <iframe
+                src={`https://www.youtube.com/embed/${dest.youtube_video_id}`}
+                title={`${dest.city_name} Relocation Breakdown`}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </section>
+        ) : null}
+
         {/* Top Expat Neighborhood Enclaves */}
         <section className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
           <div className="border-b border-slate-100 pb-3">
@@ -405,21 +421,8 @@ export default async function CityPage({ params }: PageProps) {
           </section>
         </div>
 
-        {/* YouTube Video Embed Slot (renders dynamically when populated) */}
-        {dest.youtube_video_id ? (
-          <section className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
-            <h2 className="text-xl font-bold text-slate-900">Video Walkthrough &amp; On-the-Ground Dossier</h2>
-            <div className="aspect-video w-full rounded-lg overflow-hidden border border-slate-200">
-              <iframe
-                src={`https://www.youtube.com/embed/${dest.youtube_video_id}`}
-                title={`${dest.city_name} Relocation Breakdown`}
-                className="w-full h-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          </section>
-        ) : (
+        {/* Video Dossier placeholder (bottom slot — only shown when this city has no video yet) */}
+        {!dest.youtube_video_id ? (
           <section className="bg-slate-100 border border-dashed border-slate-300 rounded-xl p-8 text-center space-y-2">
             <h3 className="text-sm font-bold text-slate-700">Video Dossier Coming Soon</h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
@@ -435,7 +438,7 @@ export default async function CityPage({ params }: PageProps) {
               .
             </p>
           </section>
-        )}
+        ) : null}
       </main>
 
       {/* Global Minimal Footer */}
