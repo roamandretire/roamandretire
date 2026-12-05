@@ -1,7 +1,67 @@
 import type { CostItemsBreakdown, Destination } from '@/types/destination';
 
+export interface DestinationAirbnbRow {
+  destination_slug: string;
+  neighbourhood: string;
+  season: 'peak' | 'shoulder' | 'off' | string;
+  median_usd: number | null;
+  sample_n: number;
+  searched_on: string | null;
+}
+
 interface CityCostBreakdownProps {
   dest: Destination;
+  airbnbRows?: DestinationAirbnbRow[];
+}
+
+const MONTH_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const AIRBNB_SEASON_ORDER: { key: 'off' | 'shoulder' | 'peak'; label: string }[] = [
+  { key: 'off', label: 'Off season' },
+  { key: 'shoulder', label: 'Shoulder season' },
+  { key: 'peak', label: 'Peak season' },
+];
+
+function parseDateUtcMs(dateStr: string | null | undefined): number | null {
+  if (!dateStr) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (!year || !month || !day) return null;
+  return Date.UTC(year, month - 1, day);
+}
+
+function formatSearchedOnDate(dateStr: string | null | undefined): string {
+  const ms = parseDateUtcMs(dateStr);
+  if (ms === null) return '';
+  return MONTH_FORMATTER.format(new Date(ms));
+}
+
+function getLatestSearchedOn(rows: DestinationAirbnbRow[]): string {
+  let bestMs: number | null = null;
+  let bestRaw = '';
+
+  for (const row of rows) {
+    if (!row.searched_on) continue;
+    const ms = parseDateUtcMs(row.searched_on);
+    if (ms !== null) {
+      if (bestMs === null || ms > bestMs) {
+        bestMs = ms;
+        bestRaw = row.searched_on;
+      }
+    } else if (!bestRaw) {
+      bestRaw = row.searched_on;
+    }
+  }
+
+  return bestMs !== null ? MONTH_FORMATTER.format(new Date(bestMs)) : bestRaw;
 }
 
 function parseCostItems(raw: Destination['cost_items_json']): CostItemsBreakdown | null {
@@ -33,7 +93,7 @@ function formatRentRange(
   return null;
 }
 
-export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
+export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBreakdownProps) {
   const itemsData = parseCostItems(dest.cost_items_json);
 
   const enclaves = [
@@ -58,16 +118,67 @@ export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
     high: number | null;
   } => Boolean(n.name));
 
+  const enclaveAirbnbCards = enclaves
+    .map((enclave) => {
+      const matchingRows = airbnbRows.filter((r) => r.neighbourhood === enclave.name);
+      if (matchingRows.length === 0) return null;
+
+      const publishableBySeason = new Map<string, DestinationAirbnbRow>();
+      for (const row of matchingRows) {
+        if (
+          row.sample_n >= 8 &&
+          row.median_usd !== null &&
+          Number.isFinite(Number(row.median_usd))
+        ) {
+          publishableBySeason.set(row.season.toLowerCase(), row);
+        }
+      }
+
+      const lines = AIRBNB_SEASON_ORDER.map(({ key, label }) => {
+        const row = publishableBySeason.get(key);
+        if (!row || row.median_usd === null) return null;
+        const roundedPrice = Math.round(Number(row.median_usd)).toLocaleString('en-US');
+        return {
+          key,
+          text: `${label} — $${roundedPrice}/mo (${row.sample_n} listings)`,
+        };
+      }).filter((item): item is { key: 'off' | 'shoulder' | 'peak'; text: string } => Boolean(item));
+
+      return {
+        name: enclave.name,
+        matchingRows,
+        lines,
+      };
+    })
+    .filter(
+      (
+        card
+      ): card is {
+        name: string;
+        matchingRows: DestinationAirbnbRow[];
+        lines: { key: 'off' | 'shoulder' | 'peak'; text: string }[];
+      } => Boolean(card)
+    );
+
+  const hasAirbnbSubsection = enclaveAirbnbCards.length > 0;
+  const shownAirbnbRows = enclaveAirbnbCards.flatMap((card) => card.matchingRows);
+  const airbnbAsOfDate =
+    getLatestSearchedOn(
+      shownAirbnbRows.filter(
+        (r) => r.sample_n >= 8 && r.median_usd !== null && Number.isFinite(Number(r.median_usd))
+      )
+    ) || formatSearchedOnDate(shownAirbnbRows[0]?.searched_on);
+
   const hasRentRanges = enclaves.some((e) => formatRentRange(e.low, e.high) !== null);
   const hasMonthlyAnchors = Boolean(
     itemsData &&
-      (formatUsd(itemsData.utilities_85m2) ||
-        formatUsd(itemsData.internet) ||
-        formatUsd(itemsData.mobile_plan) ||
-        formatUsd(itemsData.fitness_club) ||
-        formatUsd(itemsData.cinema) ||
-        formatUsd(itemsData.transport_pass) ||
-        Boolean(itemsData.transport_note))
+    (formatUsd(itemsData.utilities_85m2) ||
+    formatUsd(itemsData.internet) ||
+    formatUsd(itemsData.mobile_plan) ||
+    formatUsd(itemsData.fitness_club) ||
+    formatUsd(itemsData.cinema) ||
+    formatUsd(itemsData.transport_pass) ||
+    Boolean(itemsData.transport_note))
   );
 
   const perItemEntries: Array<{ label: string; value: string | null }> = itemsData
@@ -91,6 +202,7 @@ export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
 
   const hasAnyBreakdown =
     hasRentRanges ||
+    hasAirbnbSubsection ||
     hasMonthlyAnchors ||
     perItemEntries.length > 0 ||
     Boolean(dest.nbhd_rent_caveat) ||
@@ -137,26 +249,63 @@ export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
         )}
       </div>
 
-      {hasRentRanges && (
+      {(hasRentRanges || hasAirbnbSubsection) && (
         <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Researched Furnished 1BR Enclave Rent Ranges (USD)
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {enclaves.map((enclave) => {
-              const rangeLabel = formatRentRange(enclave.low, enclave.high);
-              if (!rangeLabel) return null;
-              return (
-                <div
-                  key={enclave.name}
-                  className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/70 space-y-1.5"
-                >
-                  <div className="font-bold text-sm text-slate-900">{enclave.name}</div>
-                  <div className="text-sm font-black text-teal-700">{rangeLabel}</div>
-                </div>
-              );
-            })}
-          </div>
+          {hasRentRanges && (
+            <>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Researched Furnished 1BR Enclave Rent Ranges (USD)
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {enclaves.map((enclave) => {
+                  const rangeLabel = formatRentRange(enclave.low, enclave.high);
+                  if (!rangeLabel) return null;
+                  return (
+                    <div
+                      key={enclave.name}
+                      className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/70 space-y-1.5"
+                    >
+                      <div className="font-bold text-sm text-slate-900">{enclave.name}</div>
+                      <div className="text-sm font-black text-teal-700">{rangeLabel}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {hasAirbnbSubsection && (
+            <div className="space-y-3 pt-1">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                AIRBNB MONTHLY STAYS FOR SLOW TRAVELERS (USD)
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {enclaveAirbnbCards.map((card) => (
+                  <div
+                    key={card.name}
+                    className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/70 space-y-1.5"
+                  >
+                    <div className="font-bold text-sm text-slate-900">{card.name}</div>
+                    {card.lines.length > 0 ? (
+                      <div className="space-y-0.5 text-xs text-slate-700">
+                        {card.lines.map((line) => (
+                          <div key={line.key}>{line.text}</div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500">
+                        Monthly-stay supply on Airbnb is very limited here.
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                How these are calculated: median monthly rate of entire-home studio/1-bedroom Airbnb listings in each neighbourhood, for a 28-night stay with monthly-stay discounts included. Average prices as of {airbnbAsOfDate}.
+              </p>
+            </div>
+          )}
+
           {dest.nbhd_rent_caveat && (
             <div className="text-xs bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-3 leading-relaxed">
               <span className="font-bold">Rent &amp; Stock Caveat:</span> {dest.nbhd_rent_caveat}
@@ -219,4 +368,3 @@ export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
     </section>
   );
 }
-

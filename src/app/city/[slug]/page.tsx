@@ -3,65 +3,12 @@ import { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
 import type { Destination } from '@/types/destination';
 import { getDestinationHeroImage } from '@/lib/destination-media';
-import CityCostBreakdown from '@/components/CityCostBreakdown';
+import CityCostBreakdown, { type DestinationAirbnbRow } from '@/components/CityCostBreakdown';
 import CityPlannerCta from '@/components/CityPlannerCta';
 import type { LiteDestination } from '@/components/CityPlannerCta';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
-}
-
-interface DestinationAirbnbRow {
-  destination_slug: string;
-  neighbourhood: string;
-  season: 'peak' | 'shoulder' | 'off' | string;
-  median_usd: number | null;
-  sample_n: number;
-  searched_on: string | null;
-}
-
-const MONTH_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-function parseDateUtcMs(dateStr: string | null | undefined): number | null {
-  if (!dateStr) return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (!year || !month || !day) return null;
-  return Date.UTC(year, month - 1, day);
-}
-
-function formatSearchedOnDate(dateStr: string | null | undefined): string {
-  const ms = parseDateUtcMs(dateStr);
-  if (ms === null) return '';
-  return MONTH_FORMATTER.format(new Date(ms));
-}
-
-function getLatestSearchedOn(rows: DestinationAirbnbRow[]): string {
-  let bestMs: number | null = null;
-  let bestRaw = '';
-
-  for (const row of rows) {
-    if (!row.searched_on) continue;
-    const ms = parseDateUtcMs(row.searched_on);
-    if (ms !== null) {
-      if (bestMs === null || ms > bestMs) {
-        bestMs = ms;
-        bestRaw = row.searched_on;
-      }
-    } else if (!bestRaw) {
-      bestRaw = row.searched_on;
-    }
-  }
-
-  return bestMs !== null ? MONTH_FORMATTER.format(new Date(bestMs)) : bestRaw;
 }
 
 async function getDestination(slug: string): Promise<Destination | null> {
@@ -282,12 +229,6 @@ export default async function CityPage({ params }: PageProps) {
     { name: dest.expat_neighborhood_2, desc: dest.nbhd_2_desc, rentLow: dest.nbhd_2_rent_low_usd, rentHigh: dest.nbhd_2_rent_high_usd },
     { name: dest.expat_neighborhood_3, desc: dest.nbhd_3_desc, rentLow: dest.nbhd_3_rent_low_usd, rentHigh: dest.nbhd_3_rent_high_usd },
   ].filter((n): n is { name: string; desc: string | null; rentLow: number | null; rentHigh: number | null } => Boolean(n.name));
-
-  const seasonOrder: { key: 'off' | 'shoulder' | 'peak'; label: string }[] = [
-    { key: 'off', label: 'Off season' },
-    { key: 'shoulder', label: 'Shoulder season' },
-    { key: 'peak', label: 'Peak season' },
-  ];
 
   const regionCtx = await getRegionCostContext(dest.region);
 
@@ -569,83 +510,32 @@ export default async function CityPage({ params }: PageProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-            {neighborhoods.map((nbhd, idx) => {
-              const matchingRows = airbnbRows.filter((r) => r.neighbourhood === nbhd.name);
-              const publishableBySeason = new Map<string, DestinationAirbnbRow>();
-
-              for (const row of matchingRows) {
-                if (row.sample_n >= 8 && row.median_usd !== null && Number.isFinite(Number(row.median_usd))) {
-                  publishableBySeason.set(row.season.toLowerCase(), row);
-                }
-              }
-
-              const publishableLines = seasonOrder
-                .map(({ key, label }) => {
-                  const row = publishableBySeason.get(key);
-                  if (!row || row.median_usd === null) return null;
-                  const roundedPrice = Math.round(Number(row.median_usd)).toLocaleString('en-US');
-                  return {
-                    key,
-                    text: `${label} — $${roundedPrice}/mo (${row.sample_n} listings)`,
-                  };
-                })
-                .filter((item): item is { key: 'off' | 'shoulder' | 'peak'; text: string } => Boolean(item));
-
-              const latestDateFormatted = getLatestSearchedOn(
-                matchingRows.filter(
-                  (r) => r.sample_n >= 8 && r.median_usd !== null && Number.isFinite(Number(r.median_usd))
-                )
-              ) || formatSearchedOnDate(matchingRows[0]?.searched_on);
-
-              return (
-                <div key={nbhd.name} className="border border-slate-200 rounded-lg p-4 bg-slate-50 space-y-2">
-                  <div className="text-[10px] font-bold text-teal-700 uppercase tracking-wider">
-                    Enclave #{idx + 1}
-                  </div>
-                  <h3 className="text-base font-bold text-slate-900">{nbhd.name}</h3>
-                  {nbhd.desc && (
-                    <p className="text-xs text-slate-600 leading-relaxed">{nbhd.desc}</p>
-                  )}
-                  <div className="pt-2">
-                    <a
-                      href={`https://www.flatio.com/search?q=${encodeURIComponent(`${nbhd.name}, ${dest.city_name}`)}&subid=${dest.slug}-nbhd-${idx + 1}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-semibold text-teal-700 hover:underline"
-                    >
-                      Check Monthly Rentals &rarr;
-                    </a>
-                  </div>
-
-                  {matchingRows.length > 0 && publishableLines.length > 0 ? (
-                    <div className="mt-3 pt-3 border-t border-slate-200 space-y-1.5">
-                      <h4 className="text-xs font-bold text-slate-900">
-                        For slow travelers — Airbnb furnished studio/1BR
-                      </h4>
-                      <div className="space-y-0.5 text-xs text-slate-700">
-                        {publishableLines.map((line) => (
-                          <div key={line.key}>{line.text}</div>
-                        ))}
-                      </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
-                        How these are calculated: median monthly rate of entire-home studio/1-bedroom Airbnb listings in this neighbourhood, for a 28-night stay with monthly-stay discounts included. Average prices as of {latestDateFormatted}.
-                      </p>
-                    </div>
-                  ) : matchingRows.length > 0 ? (
-                    <div className="mt-3 pt-3 border-t border-slate-200">
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
-                        For slow travelers — monthly-stay supply on Airbnb is very limited here.
-                      </p>
-                    </div>
-                  ) : null}
+            {neighborhoods.map((nbhd, idx) => (
+              <div key={nbhd.name} className="border border-slate-200 rounded-lg p-4 bg-slate-50 space-y-2">
+                <div className="text-[10px] font-bold text-teal-700 uppercase tracking-wider">
+                  Enclave #{idx + 1}
                 </div>
-              );
-            })}
+                <h3 className="text-base font-bold text-slate-900">{nbhd.name}</h3>
+                {nbhd.desc && (
+                  <p className="text-xs text-slate-600 leading-relaxed">{nbhd.desc}</p>
+                )}
+                <div className="pt-2">
+                  <a
+                    href={`https://www.flatio.com/search?q=${encodeURIComponent(`${nbhd.name}, ${dest.city_name}`)}&subid=${dest.slug}-nbhd-${idx + 1}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold text-teal-700 hover:underline"
+                  >
+                    Check Monthly Rentals &rarr;
+                  </a>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 
         {/* Researched Cost Breakdown (renders only when populated) */}
-        <CityCostBreakdown dest={dest} />
+        <CityCostBreakdown dest={dest} airbnbRows={airbnbRows} />
 
         {/* Health insurance - budget separately (SafetyWing affiliate) */}
         <section className="rounded-xl bg-amber-400 p-6 sm:p-8 shadow-sm space-y-4">
