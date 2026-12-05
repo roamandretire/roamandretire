@@ -26,6 +26,17 @@ async function getDestination(slug: string): Promise<Destination | null> {
   return data as Destination;
 }
 
+async function getDestinationVideos(slug: string): Promise<string[]> {
+  'use cache';
+  const { data } = await supabase
+    .from('destination_videos')
+    .select('youtube_video_id')
+    .eq('destination_slug', slug)
+    .order('sort_order', { ascending: true });
+
+  return ((data ?? []) as { youtube_video_id: string }[]).map((v) => v.youtube_video_id);
+}
+
 async function getAllDestinationsLite(): Promise<LiteDestination[]> {
   'use cache';
   const { data } = await supabase
@@ -151,6 +162,13 @@ export default async function CityPage({ params }: PageProps) {
   if (!dest) {
     notFound();
   }
+
+  const videos = await getDestinationVideos(dest.slug);
+  const videoList = videos.length
+    ? videos
+    : dest.youtube_video_id
+      ? [dest.youtube_video_id]
+      : [];
 
   const allDestinations = await getAllDestinationsLite();
   const related = await getRelatedDestinations(dest.country, dest.region, dest.slug);
@@ -428,18 +446,29 @@ export default async function CityPage({ params }: PageProps) {
           <p className="text-sm text-slate-600 leading-relaxed">{overviewP2}</p>
         </section>
 
-        {/* YouTube Video Embed — high placement, right after the scorecard (renders only when a video exists) */}
-        {dest.youtube_video_id ? (
+        {/* YouTube Video Embed — high placement, right after the scorecard (renders only when videos exist) */}
+        {videoList.length > 0 ? (
           <section className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
             <h2 className="text-xl font-bold text-slate-900">Video Walkthrough &amp; On-the-Ground Dossier</h2>
-            <div className="aspect-video w-full rounded-lg overflow-hidden border border-slate-200">
-              <iframe
-                src={`https://www.youtube.com/embed/${dest.youtube_video_id}?autoplay=1&mute=1&playsinline=1`}
-                title={`${dest.city_name} Relocation Breakdown`}
-                className="w-full h-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
+            <div className="space-y-4">
+              {videoList.map((videoId, index) => (
+                <div
+                  key={`${videoId}-${index}`}
+                  className="aspect-video w-full rounded-lg overflow-hidden border border-slate-200"
+                >
+                  <iframe
+                    src={
+                      index === 0
+                        ? `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&playsinline=1`
+                        : `https://www.youtube.com/embed/${videoId}`
+                    }
+                    title={`${dest.city_name} Relocation Breakdown`}
+                    className="w-full h-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              ))}
             </div>
           </section>
         ) : null}
@@ -655,7 +684,7 @@ export default async function CityPage({ params }: PageProps) {
         ) : null}
 
         {/* Video Dossier placeholder (bottom slot — only shown when this city has no video yet) */}
-        {!dest.youtube_video_id ? (
+        {videoList.length === 0 ? (
           <section className="bg-slate-100 border border-dashed border-slate-300 rounded-xl p-8 text-center space-y-2">
             <h3 className="text-sm font-bold text-slate-700">Video Dossier Coming Soon</h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
