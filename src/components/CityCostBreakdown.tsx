@@ -274,6 +274,12 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
             </>
           )}
 
+          {dest.nbhd_rent_caveat && (
+            <div className="text-xs bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-3 leading-relaxed">
+              <span className="font-bold">Rent &amp; Stock Caveat:</span> {dest.nbhd_rent_caveat}
+            </div>
+          )}
+
           {hasAirbnbSubsection && (
             <div className="space-y-3 pt-1">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -303,12 +309,6 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
               <p className="text-[11px] text-slate-500 leading-relaxed">
                 How these are calculated: median monthly rate of entire-home studio/1-bedroom Airbnb listings in each neighbourhood, for a 28-night stay with monthly-stay discounts included. Average prices as of {airbnbAsOfDate}.
               </p>
-            </div>
-          )}
-
-          {dest.nbhd_rent_caveat && (
-            <div className="text-xs bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-3 leading-relaxed">
-              <span className="font-bold">Rent &amp; Stock Caveat:</span> {dest.nbhd_rent_caveat}
             </div>
           )}
         </div>
