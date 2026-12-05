@@ -451,24 +451,33 @@ export default async function CityPage({ params }: PageProps) {
           <section className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
             <h2 className="text-xl font-bold text-slate-900">Video Walkthrough &amp; On-the-Ground Dossier</h2>
             <div className="space-y-4">
-              {videoList.map((videoId, index) => (
-                <div
-                  key={`${videoId}-${index}`}
-                  className="aspect-video w-full rounded-lg overflow-hidden border border-slate-200"
-                >
-                  <iframe
-                    src={
-                      index === 0
-                        ? `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&playsinline=1`
-                        : `https://www.youtube.com/embed/${videoId}`
-                    }
-                    title={`${dest.city_name} Relocation Breakdown`}
-                    className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
+              <div className="aspect-video w-full rounded-lg overflow-hidden border border-slate-200">
+                <iframe
+                  src={`https://www.youtube.com/embed/${videoList[0]}?autoplay=1&mute=1&playsinline=1`}
+                  title={`${dest.city_name} Relocation Breakdown`}
+                  className="w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+              {videoList.length > 1 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {videoList.slice(1).map((videoId, index) => (
+                    <div
+                      key={`${videoId}-${index}`}
+                      className="aspect-video w-full rounded-lg overflow-hidden border border-slate-200"
+                    >
+                      <iframe
+                        src={`https://www.youtube.com/embed/${videoId}`}
+                        title={`${dest.city_name} Relocation Breakdown`}
+                        className="w-full h-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    </div>
+                  ))}
                 </div>
-              ))}
+              ) : null}
             </div>
           </section>
         ) : null}
