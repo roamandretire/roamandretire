@@ -7,6 +7,7 @@ export interface DestinationAirbnbRow {
   median_usd: number | null;
   sample_n: number;
   searched_on: string | null;
+  source: 'airbnb' | 'booking';
 }
 
 interface CityCostBreakdownProps {
@@ -134,13 +135,19 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
         }
       }
 
+      const publishableRows = Array.from(publishableBySeason.values());
+      const allBooking = publishableRows.length > 0 && publishableRows.every((r) => r.source === 'booking');
+
       const lines = AIRBNB_SEASON_ORDER.map(({ key, label }) => {
         const row = publishableBySeason.get(key);
         if (!row || row.median_usd === null) return null;
         const roundedPrice = Math.round(Number(row.median_usd)).toLocaleString('en-US');
+        let text = `${label} — $${roundedPrice}/mo (${row.sample_n} listings)`;
+        if (!allBooking && row.source === 'booking') text += ' · Booking.com';
+        if (row.sample_n <= 10) text += ' · low supply';
         return {
           key,
-          text: `${label} — $${roundedPrice}/mo (${row.sample_n} listings)`,
+          text,
         };
       }).filter((item): item is { key: 'off' | 'shoulder' | 'peak'; text: string } => Boolean(item));
 
@@ -148,6 +155,7 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
         name: enclave.name,
         matchingRows,
         lines,
+        allBooking,
       };
     })
     .filter(
@@ -157,6 +165,7 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
         name: string;
         matchingRows: DestinationAirbnbRow[];
         lines: { key: 'off' | 'shoulder' | 'peak'; text: string }[];
+        allBooking: boolean;
       } => Boolean(card)
     );
 
@@ -292,6 +301,11 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
                     className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/70 space-y-1.5"
                   >
                     <div className="font-bold text-sm text-slate-900">{card.name}</div>
+                    {card.allBooking && (
+                      <p className="text-[11px] text-slate-500 italic leading-snug">
+                        No Airbnb monthly stays were available here — these rates are from Booking.com (hotels, apartments and entire homes, 28-night stays).
+                      </p>
+                    )}
                     {card.lines.length > 0 ? (
                       <div className="space-y-0.5 text-xs text-slate-700">
                         {card.lines.map((line) => (
@@ -307,7 +321,7 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
                 ))}
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                How these are calculated: median monthly rate of entire-home studio/1-bedroom Airbnb listings in each neighbourhood, for a 28-night stay with monthly-stay discounts included. Average prices as of {airbnbAsOfDate}.
+                How we get these numbers: for each neighbourhood and season we take the median monthly rate of the most affordable entire-home 1-bedroom listings — under $2,000 a month wherever supply allows, stepping up only where it doesn't — for a 28-night stay. Luxury and resort properties are always left out. Where Airbnb had too few monthly stays, we used Booking.com rates instead, as noted. Figures based on few listings, or priced close to the season's start date, can run high — the listing count on each line shows how much data sits behind it. Average prices as of {airbnbAsOfDate}.
               </p>
             </div>
           )}
