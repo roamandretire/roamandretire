@@ -137,6 +137,7 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
 
       const publishableRows = Array.from(publishableBySeason.values());
       const allBooking = publishableRows.length > 0 && publishableRows.every((r) => r.source === 'booking');
+      const allAirbnb = publishableRows.length > 0 && publishableRows.every((r) => r.source === 'airbnb');
 
       const lines = AIRBNB_SEASON_ORDER.map(({ key, label }) => {
         const row = publishableBySeason.get(key);
@@ -156,6 +157,7 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
         matchingRows,
         lines,
         allBooking,
+        allAirbnb,
       };
     })
     .filter(
@@ -166,6 +168,7 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
         matchingRows: DestinationAirbnbRow[];
         lines: { key: 'off' | 'shoulder' | 'peak'; text: string }[];
         allBooking: boolean;
+        allAirbnb: boolean;
       } => Boolean(card)
     );
 
@@ -302,8 +305,13 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
                   >
                     <div className="font-bold text-sm text-slate-900">{card.name}</div>
                     {card.allBooking && (
-                      <p className="text-[11px] text-slate-500 italic leading-snug">
+                      <p className="text-[11px] bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-2.5 leading-relaxed block">
                         No Airbnb monthly stays were available here — these rates are from Booking.com (hotels, apartments and entire homes, 28-night stays).
+                      </p>
+                    )}
+                    {card.allAirbnb && (
+                      <p className="text-[11px] bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-2.5 leading-relaxed block">
+                        These rates are from Airbnb (entire-home monthly stays, 28-night stays).
                       </p>
                     )}
                     {card.lines.length > 0 ? (
