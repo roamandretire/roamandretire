@@ -3,7 +3,7 @@ import { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
 import type { Destination } from '@/types/destination';
 import { getDestinationHeroImage } from '@/lib/destination-media';
-import CityCostBreakdown, { type DestinationAirbnbRow } from '@/components/CityCostBreakdown';
+import CityCostBreakdown, { CityMonthlyStays, type DestinationAirbnbRow } from '@/components/CityCostBreakdown';
 import CityPlannerCta from '@/components/CityPlannerCta';
 import type { LiteDestination } from '@/components/CityPlannerCta';
 
@@ -535,6 +535,7 @@ export default async function CityPage({ params }: PageProps) {
         </section>
 
         {/* Researched Cost Breakdown (renders only when populated) */}
+        <CityMonthlyStays dest={dest} airbnbRows={airbnbRows} />
         <CityCostBreakdown dest={dest} airbnbRows={airbnbRows} />
 
         {/* Health insurance - budget separately (SafetyWing affiliate) */}

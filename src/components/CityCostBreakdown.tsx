@@ -94,7 +94,149 @@ function formatRentRange(
   return null;
 }
 
-export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBreakdownProps) {
+interface StayCardData {
+  name: string;
+  matchingRows: DestinationAirbnbRow[];
+  lines: { key: 'off' | 'shoulder' | 'peak'; text: string }[];
+  allBooking: boolean;
+  allAirbnb: boolean;
+}
+
+function buildStayCard(name: string, matchingRows: DestinationAirbnbRow[]): StayCardData {
+  const publishableBySeason = new Map<string, DestinationAirbnbRow>();
+  for (const row of matchingRows) {
+    if (
+      row.sample_n >= 8 &&
+      row.median_usd !== null &&
+      Number.isFinite(Number(row.median_usd))
+    ) {
+      publishableBySeason.set(row.season.toLowerCase(), row);
+    }
+  }
+
+  const publishableRows = Array.from(publishableBySeason.values());
+  const allBooking = publishableRows.length > 0 && publishableRows.every((r) => r.source === 'booking');
+  const allAirbnb = publishableRows.length > 0 && publishableRows.every((r) => r.source === 'airbnb');
+
+  const lines = AIRBNB_SEASON_ORDER.map(({ key, label }) => {
+    const row = publishableBySeason.get(key);
+    if (!row || row.median_usd === null) return null;
+    const roundedPrice = Math.round(Number(row.median_usd)).toLocaleString('en-US');
+    let text = `${label} — $${roundedPrice}/mo (${row.sample_n} listings)`;
+    if (!allBooking && row.source === 'booking') text += ' · Booking.com';
+    if (row.sample_n <= 10) text += ' · low supply';
+    return {
+      key,
+      text,
+    };
+  }).filter((item): item is { key: 'off' | 'shoulder' | 'peak'; text: string } => Boolean(item));
+
+  return {
+    name,
+    matchingRows,
+    lines,
+    allBooking,
+    allAirbnb,
+  };
+}
+
+function StayCard({ card }: { card: StayCardData }) {
+  return (
+    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/70 space-y-1.5">
+      <div className="font-bold text-sm text-slate-900">{card.name}</div>
+      {card.allBooking && (
+        <p className="text-[11px] bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-2.5 leading-relaxed block">
+          No Airbnb monthly stays were available here — these rates are from Booking.com (hotels, apartments and entire homes, 28-night stays).
+        </p>
+      )}
+      {card.allAirbnb && (
+        <p className="text-[11px] bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-2.5 leading-relaxed block">
+          These rates are from Airbnb (entire-home monthly stays, 28-night stays).
+        </p>
+      )}
+      {card.lines.length > 0 ? (
+        <div className="space-y-0.5 text-xs text-slate-700">
+          {card.lines.map((line) => (
+            <div key={line.key}>{line.text}</div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500">
+          Monthly-stay supply on Airbnb is very limited here.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function CityMonthlyStays({ dest, airbnbRows = [] }: CityCostBreakdownProps) {
+  const enclaveNames = [
+    dest.expat_neighborhood_1,
+    dest.expat_neighborhood_2,
+    dest.expat_neighborhood_3,
+  ].filter((n): n is string => Boolean(n));
+
+  const enclaveCards = enclaveNames
+    .map((name) => {
+      const matchingRows = airbnbRows.filter((r) => r.neighbourhood === name);
+      if (matchingRows.length === 0) return null;
+      return buildStayCard(name, matchingRows);
+    })
+    .filter((card): card is StayCardData => Boolean(card));
+
+  const citywideRows = airbnbRows.filter((r) => r.neighbourhood === 'Citywide');
+  const citywideCard = citywideRows.length > 0 ? buildStayCard(dest.city_name, citywideRows) : null;
+
+  if (enclaveCards.length === 0 && !citywideCard) {
+    return null;
+  }
+
+  const shownAirbnbRows = [
+    ...enclaveCards.flatMap((card) => card.matchingRows),
+    ...(citywideCard ? citywideCard.matchingRows : []),
+  ];
+  const airbnbAsOfDate =
+    getLatestSearchedOn(
+      shownAirbnbRows.filter(
+        (r) => r.sample_n >= 8 && r.median_usd !== null && Number.isFinite(Number(r.median_usd))
+      )
+    ) || formatSearchedOnDate(shownAirbnbRows[0]?.searched_on);
+
+  return (
+    <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-6">
+      <div className="border-b border-slate-100 pb-4">
+        <h2 className="text-lg font-bold text-slate-900">
+          Airbnb/Booking Monthly Stays for Slow Travelers (USD)
+        </h2>
+      </div>
+
+      {enclaveCards.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {enclaveCards.map((card) => (
+            <StayCard key={card.name} card={card} />
+          ))}
+        </div>
+      )}
+
+      {citywideCard && (
+        <div className="space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Citywide (Near Tourist Core) Airbnb/Booking Monthly Stays for Slow Travelers (USD)
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <StayCard card={citywideCard} />
+          </div>
+        </div>
+      )}
+
+      <p className="text-[11px] text-slate-500 leading-relaxed">
+        How we get these numbers: for each neighbourhood and season we take the median monthly rate of the most affordable entire-home 1-bedroom listings — under $2,000 a month wherever supply allows, stepping up only where it doesn't — for a 28-night stay. Luxury and resort properties are always left out. Where Airbnb had too few monthly stays, we used Booking.com rates instead, as noted. Figures based on few listings, or priced close to the season's start date, can run high — the listing count on each line shows how much data sits behind it. Average prices as of {airbnbAsOfDate}.
+      </p>
+    </section>
+  );
+}
+
+export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
   const itemsData = parseCostItems(dest.cost_items_json);
 
   const enclaves = [
@@ -118,68 +260,6 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
     low: number | null;
     high: number | null;
   } => Boolean(n.name));
-
-  const enclaveAirbnbCards = enclaves
-    .map((enclave) => {
-      const matchingRows = airbnbRows.filter((r) => r.neighbourhood === enclave.name);
-      if (matchingRows.length === 0) return null;
-
-      const publishableBySeason = new Map<string, DestinationAirbnbRow>();
-      for (const row of matchingRows) {
-        if (
-          row.sample_n >= 8 &&
-          row.median_usd !== null &&
-          Number.isFinite(Number(row.median_usd))
-        ) {
-          publishableBySeason.set(row.season.toLowerCase(), row);
-        }
-      }
-
-      const publishableRows = Array.from(publishableBySeason.values());
-      const allBooking = publishableRows.length > 0 && publishableRows.every((r) => r.source === 'booking');
-      const allAirbnb = publishableRows.length > 0 && publishableRows.every((r) => r.source === 'airbnb');
-
-      const lines = AIRBNB_SEASON_ORDER.map(({ key, label }) => {
-        const row = publishableBySeason.get(key);
-        if (!row || row.median_usd === null) return null;
-        const roundedPrice = Math.round(Number(row.median_usd)).toLocaleString('en-US');
-        let text = `${label} — $${roundedPrice}/mo (${row.sample_n} listings)`;
-        if (!allBooking && row.source === 'booking') text += ' · Booking.com';
-        if (row.sample_n <= 10) text += ' · low supply';
-        return {
-          key,
-          text,
-        };
-      }).filter((item): item is { key: 'off' | 'shoulder' | 'peak'; text: string } => Boolean(item));
-
-      return {
-        name: enclave.name,
-        matchingRows,
-        lines,
-        allBooking,
-        allAirbnb,
-      };
-    })
-    .filter(
-      (
-        card
-      ): card is {
-        name: string;
-        matchingRows: DestinationAirbnbRow[];
-        lines: { key: 'off' | 'shoulder' | 'peak'; text: string }[];
-        allBooking: boolean;
-        allAirbnb: boolean;
-      } => Boolean(card)
-    );
-
-  const hasAirbnbSubsection = enclaveAirbnbCards.length > 0;
-  const shownAirbnbRows = enclaveAirbnbCards.flatMap((card) => card.matchingRows);
-  const airbnbAsOfDate =
-    getLatestSearchedOn(
-      shownAirbnbRows.filter(
-        (r) => r.sample_n >= 8 && r.median_usd !== null && Number.isFinite(Number(r.median_usd))
-      )
-    ) || formatSearchedOnDate(shownAirbnbRows[0]?.searched_on);
 
   const hasRentRanges = enclaves.some((e) => formatRentRange(e.low, e.high) !== null);
   const hasMonthlyAnchors = Boolean(
@@ -214,7 +294,6 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
 
   const hasAnyBreakdown =
     hasRentRanges ||
-    hasAirbnbSubsection ||
     hasMonthlyAnchors ||
     perItemEntries.length > 0 ||
     Boolean(dest.nbhd_rent_caveat) ||
@@ -261,12 +340,12 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
         )}
       </div>
 
-      {(hasRentRanges || hasAirbnbSubsection) && (
+      {(hasRentRanges || dest.nbhd_rent_caveat) && (
         <div className="space-y-3">
           {hasRentRanges && (
             <>
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Researched Furnished 1BR Enclave Rent Ranges (USD)
+                Researched Long Term 1BR Rent (USD)
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {enclaves.map((enclave) => {
@@ -289,48 +368,6 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
           {dest.nbhd_rent_caveat && (
             <div className="text-xs bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-3 leading-relaxed">
               <span className="font-bold">Rent &amp; Stock Caveat:</span> {dest.nbhd_rent_caveat}
-            </div>
-          )}
-
-          {hasAirbnbSubsection && (
-            <div className="space-y-3 pt-1">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                AIRBNB MONTHLY STAYS FOR SLOW TRAVELERS (USD)
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {enclaveAirbnbCards.map((card) => (
-                  <div
-                    key={card.name}
-                    className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/70 space-y-1.5"
-                  >
-                    <div className="font-bold text-sm text-slate-900">{card.name}</div>
-                    {card.allBooking && (
-                      <p className="text-[11px] bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-2.5 leading-relaxed block">
-                        No Airbnb monthly stays were available here — these rates are from Booking.com (hotels, apartments and entire homes, 28-night stays).
-                      </p>
-                    )}
-                    {card.allAirbnb && (
-                      <p className="text-[11px] bg-amber-50 text-amber-950 border border-amber-200 rounded-lg p-2.5 leading-relaxed block">
-                        These rates are from Airbnb (entire-home monthly stays, 28-night stays).
-                      </p>
-                    )}
-                    {card.lines.length > 0 ? (
-                      <div className="space-y-0.5 text-xs text-slate-700">
-                        {card.lines.map((line) => (
-                          <div key={line.key}>{line.text}</div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-500">
-                        Monthly-stay supply on Airbnb is very limited here.
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                How we get these numbers: for each neighbourhood and season we take the median monthly rate of the most affordable entire-home 1-bedroom listings — under $2,000 a month wherever supply allows, stepping up only where it doesn't — for a 28-night stay. Luxury and resort properties are always left out. Where Airbnb had too few monthly stays, we used Booking.com rates instead, as noted. Figures based on few listings, or priced close to the season's start date, can run high — the listing count on each line shows how much data sits behind it. Average prices as of {airbnbAsOfDate}.
-              </p>
             </div>
           )}
         </div>
