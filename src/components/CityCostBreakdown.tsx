@@ -189,7 +189,26 @@ export function CityMonthlyAnchors({ dest }: { dest: Destination }) {
     if (tp) monthlyAnchorRows.push({ label: 'Transit Pass', value: tp });
   }
 
-  if (monthlyAnchorRows.length === 0 && !itemsData?.transport_note) {
+  const perItemEntries: Array<{ label: string; value: string | null }> = itemsData
+    ? [
+        { label: 'Inexpensive Meal', value: formatUsd(itemsData.inexpensive_meal) },
+        { label: 'Meal for 2 (Mid-Range)', value: formatUsd(itemsData.meal_for_two_midrange) },
+        { label: "McDonald's / Combo Meal", value: formatUsd(itemsData.combo_meal) },
+        { label: 'Local Beer (Restaurant)', value: formatUsd(itemsData.local_beer) },
+        { label: 'Cappuccino', value: formatUsd(itemsData.cappuccino) },
+        { label: 'Water (1.5L)', value: formatUsd(itemsData.water_1_5l) },
+        { label: 'Milk (1L)', value: formatUsd(itemsData.milk_1l) },
+        { label: 'Bread (500g)', value: formatUsd(itemsData.bread_500g) },
+        { label: 'Rice (1kg)', value: formatUsd(itemsData.rice_1kg) },
+        { label: 'Eggs (12)', value: formatUsd(itemsData.eggs_12) },
+        { label: 'Chicken (1kg)', value: formatUsd(itemsData.chicken_1kg) },
+        { label: 'Bananas (1kg)', value: formatUsd(itemsData.bananas_1kg) },
+        { label: 'Local Ride', value: formatUsd(itemsData.local_ride) },
+        { label: 'Gasoline (1L)', value: formatUsd(itemsData.gasoline_1l) },
+      ].filter((entry): entry is { label: string; value: string } => entry.value !== null)
+    : [];
+
+  if (monthlyAnchorRows.length === 0 && !itemsData?.transport_note && perItemEntries.length === 0) {
     return null;
   }
 
@@ -218,13 +237,30 @@ export function CityMonthlyAnchors({ dest }: { dest: Destination }) {
           {itemsData.transport_note}
         </p>
       )}
+
+      {perItemEntries.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Itemized Everyday Prices (USD)
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-xs">
+            {perItemEntries.map((entry) => (
+              <div
+                key={entry.label}
+                className="flex items-center justify-between border border-slate-100 bg-white px-3 py-2 rounded"
+              >
+                <span className="text-slate-600 truncate pr-2">{entry.label}</span>
+                <span className="font-semibold text-slate-900 shrink-0">{entry.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
 
 export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBreakdownProps) {
-  const itemsData = parseCostItems(dest.cost_items_json);
-
   const enclaves = [
     {
       name: dest.expat_neighborhood_1,
@@ -248,25 +284,6 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
   } => Boolean(n.name));
 
   const hasRentRanges = enclaves.some((e) => formatRentRange(e.low, e.high) !== null);
-
-  const perItemEntries: Array<{ label: string; value: string | null }> = itemsData
-    ? [
-        { label: 'Inexpensive Meal', value: formatUsd(itemsData.inexpensive_meal) },
-        { label: 'Meal for 2 (Mid-Range)', value: formatUsd(itemsData.meal_for_two_midrange) },
-        { label: "McDonald's / Combo Meal", value: formatUsd(itemsData.combo_meal) },
-        { label: 'Local Beer (Restaurant)', value: formatUsd(itemsData.local_beer) },
-        { label: 'Cappuccino', value: formatUsd(itemsData.cappuccino) },
-        { label: 'Water (1.5L)', value: formatUsd(itemsData.water_1_5l) },
-        { label: 'Milk (1L)', value: formatUsd(itemsData.milk_1l) },
-        { label: 'Bread (500g)', value: formatUsd(itemsData.bread_500g) },
-        { label: 'Rice (1kg)', value: formatUsd(itemsData.rice_1kg) },
-        { label: 'Eggs (12)', value: formatUsd(itemsData.eggs_12) },
-        { label: 'Chicken (1kg)', value: formatUsd(itemsData.chicken_1kg) },
-        { label: 'Bananas (1kg)', value: formatUsd(itemsData.bananas_1kg) },
-        { label: 'Local Ride', value: formatUsd(itemsData.local_ride) },
-        { label: 'Gasoline (1L)', value: formatUsd(itemsData.gasoline_1l) },
-      ].filter((entry): entry is { label: string; value: string } => entry.value !== null)
-    : [];
 
   const enclaveNames = [
     dest.expat_neighborhood_1,
@@ -300,7 +317,6 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
 
   const hasAnyBreakdown =
     hasRentRanges ||
-    perItemEntries.length > 0 ||
     hasStays ||
     Boolean(dest.nbhd_rent_caveat) ||
     Boolean(dest.breakdown_as_of) ||
@@ -390,25 +406,6 @@ export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBre
           <p className="text-[11px] text-slate-500 leading-relaxed">
             How we get these numbers: for each neighbourhood and season we take the median monthly rate of the most affordable entire-home 1-bedroom listings — under $2,000 a month wherever supply allows, stepping up only where it doesn't — for a 28-night stay. Luxury and resort properties are always left out. Where Airbnb had too few monthly stays, we used Booking.com rates instead, as noted. Figures based on few listings, or priced close to the season's start date, can run high — the listing count on each line shows how much data sits behind it. Average prices as of {airbnbAsOfDate}.
           </p>
-        </div>
-      )}
-
-      {perItemEntries.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Itemized Everyday Prices (USD)
-          </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-xs">
-            {perItemEntries.map((entry) => (
-              <div
-                key={entry.label}
-                className="flex items-center justify-between border border-slate-100 bg-white px-3 py-2 rounded"
-              >
-                <span className="text-slate-600 truncate pr-2">{entry.label}</span>
-                <span className="font-semibold text-slate-900 shrink-0">{entry.value}</span>
-              </div>
-            ))}
-          </div>
         </div>
       )}
 
