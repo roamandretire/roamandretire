@@ -169,74 +169,60 @@ function StayCard({ card }: { card: StayCardData }) {
   );
 }
 
-export function CityMonthlyStays({ dest, airbnbRows = [] }: CityCostBreakdownProps) {
-  const enclaveNames = [
-    dest.expat_neighborhood_1,
-    dest.expat_neighborhood_2,
-    dest.expat_neighborhood_3,
-  ].filter((n): n is string => Boolean(n));
+export function CityMonthlyAnchors({ dest }: { dest: Destination }) {
+  const itemsData = parseCostItems(dest.cost_items_json);
 
-  const enclaveCards = enclaveNames
-    .map((name) => {
-      const matchingRows = airbnbRows.filter((r) => r.neighbourhood === name);
-      if (matchingRows.length === 0) return null;
-      return buildStayCard(name, matchingRows);
-    })
-    .filter((card): card is StayCardData => Boolean(card));
+  const monthlyAnchorRows: Array<{ label: string; value: string }> = [];
+  if (itemsData) {
+    const u = formatUsd(itemsData.utilities_85m2);
+    const i = formatUsd(itemsData.internet);
+    const m = formatUsd(itemsData.mobile_plan);
+    const f = formatUsd(itemsData.fitness_club);
+    const c = formatUsd(itemsData.cinema);
+    const tp = formatUsd(itemsData.transport_pass);
 
-  const citywideRows = airbnbRows.filter((r) => r.neighbourhood === 'Citywide');
-  const citywideCard = citywideRows.length > 0 ? buildStayCard(dest.city_name, citywideRows) : null;
-
-  if (enclaveCards.length === 0 && !citywideCard) {
-    return null;
+    if (u) monthlyAnchorRows.push({ label: 'Utilities (85 m²)', value: u });
+    if (i) monthlyAnchorRows.push({ label: 'Internet', value: i });
+    if (m) monthlyAnchorRows.push({ label: 'Mobile Plan', value: m });
+    if (f) monthlyAnchorRows.push({ label: 'Fitness Club', value: f });
+    if (c) monthlyAnchorRows.push({ label: 'Cinema', value: c });
+    if (tp) monthlyAnchorRows.push({ label: 'Transit Pass', value: tp });
   }
 
-  const shownAirbnbRows = [
-    ...enclaveCards.flatMap((card) => card.matchingRows),
-    ...(citywideCard ? citywideCard.matchingRows : []),
-  ];
-  const airbnbAsOfDate =
-    getLatestSearchedOn(
-      shownAirbnbRows.filter(
-        (r) => r.sample_n >= 8 && r.median_usd !== null && Number.isFinite(Number(r.median_usd))
-      )
-    ) || formatSearchedOnDate(shownAirbnbRows[0]?.searched_on);
+  if (monthlyAnchorRows.length === 0 && !itemsData?.transport_note) {
+    return null;
+  }
 
   return (
     <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-6">
       <div className="border-b border-slate-100 pb-4">
-        <h2 className="text-lg font-bold text-slate-900">
-          Airbnb/Booking Monthly Stays for Slow Travelers (USD)
-        </h2>
+        <h2 className="text-lg font-bold text-slate-900">Monthly Cost Anchors (USD)</h2>
       </div>
 
-      {enclaveCards.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {enclaveCards.map((card) => (
-            <StayCard key={card.name} card={card} />
+      {monthlyAnchorRows.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+          {monthlyAnchorRows.map((row) => (
+            <div
+              key={row.label}
+              className="flex items-center justify-between border border-slate-100 bg-slate-50 px-3 py-2 rounded"
+            >
+              <span className="text-slate-600">{row.label}</span>
+              <span className="font-bold text-slate-900">{row.value}</span>
+            </div>
           ))}
         </div>
       )}
-
-      {citywideCard && (
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Citywide (Near Tourist Core) Airbnb/Booking Monthly Stays for Slow Travelers (USD)
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <StayCard card={citywideCard} />
-          </div>
-        </div>
+      {itemsData?.transport_note && (
+        <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg px-3.5 py-2.5">
+          <span className="font-semibold text-slate-800">Local Transit Note:</span>{' '}
+          {itemsData.transport_note}
+        </p>
       )}
-
-      <p className="text-[11px] text-slate-500 leading-relaxed">
-        How we get these numbers: for each neighbourhood and season we take the median monthly rate of the most affordable entire-home 1-bedroom listings — under $2,000 a month wherever supply allows, stepping up only where it doesn't — for a 28-night stay. Luxury and resort properties are always left out. Where Airbnb had too few monthly stays, we used Booking.com rates instead, as noted. Figures based on few listings, or priced close to the season's start date, can run high — the listing count on each line shows how much data sits behind it. Average prices as of {airbnbAsOfDate}.
-      </p>
     </section>
   );
 }
 
-export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
+export default function CityCostBreakdown({ dest, airbnbRows = [] }: CityCostBreakdownProps) {
   const itemsData = parseCostItems(dest.cost_items_json);
 
   const enclaves = [
@@ -262,16 +248,6 @@ export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
   } => Boolean(n.name));
 
   const hasRentRanges = enclaves.some((e) => formatRentRange(e.low, e.high) !== null);
-  const hasMonthlyAnchors = Boolean(
-    itemsData &&
-    (formatUsd(itemsData.utilities_85m2) ||
-    formatUsd(itemsData.internet) ||
-    formatUsd(itemsData.mobile_plan) ||
-    formatUsd(itemsData.fitness_club) ||
-    formatUsd(itemsData.cinema) ||
-    formatUsd(itemsData.transport_pass) ||
-    Boolean(itemsData.transport_note))
-  );
 
   const perItemEntries: Array<{ label: string; value: string | null }> = itemsData
     ? [
@@ -292,33 +268,46 @@ export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
       ].filter((entry): entry is { label: string; value: string } => entry.value !== null)
     : [];
 
+  const enclaveNames = [
+    dest.expat_neighborhood_1,
+    dest.expat_neighborhood_2,
+    dest.expat_neighborhood_3,
+  ].filter((n): n is string => Boolean(n));
+
+  const enclaveCards = enclaveNames
+    .map((name) => {
+      const matchingRows = airbnbRows.filter((r) => r.neighbourhood === name);
+      if (matchingRows.length === 0) return null;
+      return buildStayCard(name, matchingRows);
+    })
+    .filter((card): card is StayCardData => Boolean(card));
+
+  const citywideRows = airbnbRows.filter((r) => r.neighbourhood === 'Citywide');
+  const citywideCard = citywideRows.length > 0 ? buildStayCard(dest.city_name, citywideRows) : null;
+
+  const hasStays = enclaveCards.length > 0 || Boolean(citywideCard);
+
+  const shownAirbnbRows = [
+    ...enclaveCards.flatMap((card) => card.matchingRows),
+    ...(citywideCard ? citywideCard.matchingRows : []),
+  ];
+  const airbnbAsOfDate =
+    getLatestSearchedOn(
+      shownAirbnbRows.filter(
+        (r) => r.sample_n >= 8 && r.median_usd !== null && Number.isFinite(Number(r.median_usd))
+      )
+    ) || formatSearchedOnDate(shownAirbnbRows[0]?.searched_on);
+
   const hasAnyBreakdown =
     hasRentRanges ||
-    hasMonthlyAnchors ||
     perItemEntries.length > 0 ||
+    hasStays ||
     Boolean(dest.nbhd_rent_caveat) ||
     Boolean(dest.breakdown_as_of) ||
     Boolean(dest.breakdown_sources);
 
   if (!hasAnyBreakdown) {
     return null;
-  }
-
-  const monthlyAnchorRows: Array<{ label: string; value: string }> = [];
-  if (itemsData) {
-    const u = formatUsd(itemsData.utilities_85m2);
-    const i = formatUsd(itemsData.internet);
-    const m = formatUsd(itemsData.mobile_plan);
-    const f = formatUsd(itemsData.fitness_club);
-    const c = formatUsd(itemsData.cinema);
-    const tp = formatUsd(itemsData.transport_pass);
-
-    if (u) monthlyAnchorRows.push({ label: 'Utilities (85 m²)', value: u });
-    if (i) monthlyAnchorRows.push({ label: 'Internet', value: i });
-    if (m) monthlyAnchorRows.push({ label: 'Mobile Plan', value: m });
-    if (f) monthlyAnchorRows.push({ label: 'Fitness Club', value: f });
-    if (c) monthlyAnchorRows.push({ label: 'Cinema', value: c });
-    if (tp) monthlyAnchorRows.push({ label: 'Transit Pass', value: tp });
   }
 
   return (
@@ -373,30 +362,34 @@ export default function CityCostBreakdown({ dest }: CityCostBreakdownProps) {
         </div>
       )}
 
-      {hasMonthlyAnchors && (
+      {hasStays && (
         <div className="space-y-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Monthly Cost Anchors (USD)
+            Airbnb/Booking Monthly Stays for Slow Travelers (USD)
           </h3>
-          {monthlyAnchorRows.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-              {monthlyAnchorRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-center justify-between border border-slate-100 bg-slate-50 px-3 py-2 rounded"
-                >
-                  <span className="text-slate-600">{row.label}</span>
-                  <span className="font-bold text-slate-900">{row.value}</span>
-                </div>
+
+          {enclaveCards.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {enclaveCards.map((card) => (
+                <StayCard key={card.name} card={card} />
               ))}
             </div>
           )}
-          {itemsData?.transport_note && (
-            <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg px-3.5 py-2.5">
-              <span className="font-semibold text-slate-800">Local Transit Note:</span>{' '}
-              {itemsData.transport_note}
-            </p>
+
+          {citywideCard && (
+            <div className="space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Citywide (Near Tourist Core) Airbnb/Booking Monthly Stays for Slow Travelers (USD)
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <StayCard card={citywideCard} />
+              </div>
+            </div>
           )}
+
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            How we get these numbers: for each neighbourhood and season we take the median monthly rate of the most affordable entire-home 1-bedroom listings — under $2,000 a month wherever supply allows, stepping up only where it doesn't — for a 28-night stay. Luxury and resort properties are always left out. Where Airbnb had too few monthly stays, we used Booking.com rates instead, as noted. Figures based on few listings, or priced close to the season's start date, can run high — the listing count on each line shows how much data sits behind it. Average prices as of {airbnbAsOfDate}.
+          </p>
         </div>
       )}
 
