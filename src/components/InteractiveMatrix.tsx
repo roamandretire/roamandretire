@@ -24,7 +24,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
   const [minVisaScore, setMinVisaScore] = useState<number>(0);
   const [minEnglishProficiency, setMinEnglishProficiency] = useState<number>(0);
   const [passportFilter, setPassportFilter] = useState<PassportFilter>('all');
-  const [sortBy, setSortBy] = useState<'rank' | 'cost_asc' | 'cost_desc' | 'healthcare' | 'safety'>('rank');
+  const [sortBy, setSortBy] = useState<'rank' | 'cost_asc' | 'cost_desc' | 'healthcare' | 'safety' | 'remote_worker'>('rank');
   // Mobile slider lock: on touch screens a slider stays covered (inert) until it is
   // deliberately tapped, so a scrolling thumb can never drag it. Desktop is unaffected.
   const [armedSlider, setArmedSlider] = useState<string | null>(null);
@@ -154,6 +154,11 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
       if (sortBy === 'cost_desc') return b.monthly_cost_usd - a.monthly_cost_usd;
       if (sortBy === 'healthcare') return b.healthcare_score - a.healthcare_score;
       if (sortBy === 'safety') return b.safety_score - a.safety_score;
+      if (sortBy === 'remote_worker') {
+        const rankA = a.remote_worker_rank ?? Infinity;
+        const rankB = b.remote_worker_rank ?? Infinity;
+        return rankA - rankB;
+      }
       return 0;
     });
   }, [
@@ -215,6 +220,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
                 className="text-sm bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
                 <option value="rank">Index Rank (#1 - #200)</option>
+                <option value="remote_worker">Remote Worker Rank (#1 - #199)</option>
                 <option value="cost_asc">Cost: Low to High</option>
                 <option value="cost_desc">Cost: High to Low</option>
                 <option value="healthcare">Healthcare Score</option>
@@ -453,27 +459,38 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               className="w-full aspect-video object-cover"
             />
             <div className="p-5 space-y-4">
-              {/* Card Header */}
-              <div className="flex justify-between items-start gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                      #{dest.rank}
-                    </span>
-                    <span className="text-xs font-medium text-slate-500">{dest.region}</span>
-                  </div>
-                  {/* Display UTF-8 city_name and country per Rule #3 */}
-                  <h3 className="text-lg font-bold text-slate-900 mt-1 group-hover:text-teal-800 group-hover:underline"><a href={`/city/${dest.slug}`} className="after:absolute after:inset-0">{dest.city_name}</a></h3>
-                  <div className="text-xs font-medium text-slate-600">{dest.country}</div>
+              {/* Retiree Bubble */}
+              <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-xl font-extrabold text-slate-900">#{dest.rank}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">Retiree</span>
                 </div>
-
-                <div className="text-right">
-                  <div className="text-lg font-black text-slate-900">
-                    ${dest.monthly_cost_usd.toLocaleString()}
-                  </div>
-                  <div className="text-[10px] text-slate-500 uppercase font-semibold">USD / Month</div>
+                <div className="text-right max-w-[54%]">
+                  <div className="text-lg font-extrabold text-slate-900">${dest.monthly_cost_usd.toLocaleString()}</div>
+                  <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-slate-400 leading-relaxed">USD / Month · Long-Term Lease</div>
                 </div>
               </div>
+
+              {/* City Line */}
+              <div className="flex items-baseline justify-center gap-1.5 px-0.5">
+                <h3 className="font-serif text-xl font-bold text-slate-900 group-hover:text-teal-800 group-hover:underline"><a href={`/city/${dest.slug}`} className="after:absolute after:inset-0">{dest.city_name}</a></h3>
+                <span className="text-[13px] text-slate-300">•</span>
+                <span className="text-xs font-medium text-slate-500">{dest.region}</span>
+              </div>
+
+              {/* Remote Worker Bubble */}
+              {dest.remote_worker_rank !== null && dest.monthly_stay_cost_usd !== null && (
+                <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-xl font-extrabold text-slate-900">#{dest.remote_worker_rank}</span>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">Remote Worker</span>
+                  </div>
+                  <div className="text-right max-w-[54%]">
+                    <div className="text-lg font-extrabold text-slate-900">${dest.monthly_stay_cost_usd.toLocaleString()}</div>
+                    <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-slate-400 leading-relaxed">USD / Month · Furnished Monthly Rental</div>
+                  </div>
+                </div>
+              )}
 
               {/* Pitch */}
               <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
