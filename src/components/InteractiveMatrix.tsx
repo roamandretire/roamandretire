@@ -453,10 +453,10 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
           const rwFirst = sortBy === 'remote_worker' && hasRW;
 
           const retireeBubble = (
-            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5">
-              <div className="flex items-baseline gap-2">
+            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5 min-h-[74px]">
+              <div className="flex items-center gap-2 flex-none">
                 <span className="text-xl font-extrabold text-slate-900">#{dest.rank}</span>
-                <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">Retiree</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.07em] text-slate-500 whitespace-nowrap">Retiree</span>
               </div>
               <div className="text-right max-w-[54%]">
                 <div className="text-lg font-extrabold text-slate-900">${dest.monthly_cost_usd.toLocaleString()}</div>
@@ -466,10 +466,10 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
           );
 
           const remoteWorkerBubble = hasRW ? (
-            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5">
-              <div className="flex items-baseline gap-2">
+            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5 min-h-[74px]">
+              <div className="flex items-center gap-2 flex-none">
                 <span className="text-xl font-extrabold text-slate-900">#{dest.remote_worker_rank}</span>
-                <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">Remote Worker</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.07em] text-slate-500 whitespace-nowrap">Remote Worker</span>
               </div>
               <div className="text-right max-w-[54%]">
                 <div className="text-lg font-extrabold text-slate-900">${dest.monthly_stay_cost_usd!.toLocaleString()}</div>
