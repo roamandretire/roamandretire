@@ -447,123 +447,135 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
 
       {/* Responsive Destination Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredDestinations.map((dest) => (
-          <div
-            key={dest.slug}
-            className="group relative bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
-          >
-            <img
-              src={getDestinationHeroImage(dest.slug, dest.region).src}
-              alt={`${dest.city_name}, ${dest.country}`}
-              loading="lazy"
-              className="w-full aspect-video object-cover"
-            />
-            <div className="p-5 space-y-4">
-              {/* Retiree Bubble */}
-              <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-xl font-extrabold text-slate-900">#{dest.rank}</span>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">Retiree</span>
-                </div>
-                <div className="text-right max-w-[54%]">
-                  <div className="text-lg font-extrabold text-slate-900">${dest.monthly_cost_usd.toLocaleString()}</div>
-                  <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-slate-400 leading-relaxed">USD / Month · Long-Term Lease</div>
-                </div>
+        {filteredDestinations.map((dest) => {
+          const hasRW = dest.remote_worker_rank !== null && dest.monthly_stay_cost_usd !== null;
+          // When the grid is sorted by Remote Worker rank, that bubble leads the card
+          const rwFirst = sortBy === 'remote_worker' && hasRW;
+
+          const retireeBubble = (
+            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5">
+              <div className="flex items-baseline gap-2">
+                <span className="text-xl font-extrabold text-slate-900">#{dest.rank}</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">Retiree</span>
               </div>
-
-              {/* City Line */}
-              <div className="flex items-baseline justify-center gap-1.5 px-0.5">
-                <h3 className="font-serif text-xl font-bold text-slate-900 group-hover:text-teal-800 group-hover:underline"><a href={`/city/${dest.slug}`} className="after:absolute after:inset-0">{dest.city_name}</a></h3>
-                <span className="text-[13px] text-slate-300">•</span>
-                <span className="text-xs font-medium text-slate-500">{dest.region}</span>
-              </div>
-
-              {/* Remote Worker Bubble */}
-              {dest.remote_worker_rank !== null && dest.monthly_stay_cost_usd !== null && (
-                <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-xl font-extrabold text-slate-900">#{dest.remote_worker_rank}</span>
-                    <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">Remote Worker</span>
-                  </div>
-                  <div className="text-right max-w-[54%]">
-                    <div className="text-lg font-extrabold text-slate-900">${dest.monthly_stay_cost_usd.toLocaleString()}</div>
-                    <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-slate-400 leading-relaxed">USD / Month · Furnished Monthly Rental</div>
-                  </div>
-                </div>
-              )}
-
-              {/* Pitch */}
-              <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                {dest.why_retirees_pick_it}
-              </p>
-
-              {/* 4 Score Highlights */}
-              <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-center">
-                <div className="bg-slate-50 p-1.5 rounded">
-                  <div className="text-[10px] text-slate-400 font-semibold uppercase">Health</div>
-                  <div className="text-xs font-bold text-slate-800">{dest.healthcare_score}</div>
-                </div>
-                <div className="bg-slate-50 p-1.5 rounded">
-                  <div className="text-[10px] text-slate-400 font-semibold uppercase">Safety</div>
-                  <div className="text-xs font-bold text-slate-800">{dest.safety_score}</div>
-                </div>
-                <div className="bg-slate-50 p-1.5 rounded">
-                  <div className="text-[10px] text-slate-400 font-semibold uppercase">Visa</div>
-                  <div className="text-xs font-bold text-slate-800">{dest.visa_friendliness_score}</div>
-                </div>
-                <div className="bg-slate-50 p-1.5 rounded">
-                  <div className="text-[10px] text-slate-400 font-semibold uppercase">English</div>
-                  <div className="text-xs font-bold text-slate-800">{dest.english_proficiency}</div>
-                </div>
-              </div>
-
-              {/* Expat Neighborhoods (Rule #2: Only render populated slots) */}
-              <div className="space-y-1.5 pt-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Expat Areas
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {dest.expat_neighborhood_1 && (
-                    <span className="text-[11px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded border border-teal-100">
-                      {dest.expat_neighborhood_1}
-                    </span>
-                  )}
-                  {dest.expat_neighborhood_2 && (
-                    <span className="text-[11px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded border border-teal-100">
-                      {dest.expat_neighborhood_2}
-                    </span>
-                  )}
-                  {dest.expat_neighborhood_3 && (
-                    <span className="text-[11px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded border border-teal-100">
-                      {dest.expat_neighborhood_3}
-                    </span>
-                  )}
-                </div>
+              <div className="text-right max-w-[54%]">
+                <div className="text-lg font-extrabold text-slate-900">${dest.monthly_cost_usd.toLocaleString()}</div>
+                <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-slate-400 leading-relaxed">USD / Month · Long-Term Lease</div>
               </div>
             </div>
+          );
 
-            {/* Card Footer: Visa & Stay Badges */}
-            <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-700">Stay:</span>
-                <span className="text-[11px] text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
-                  CA: {formatStay(dest.tourist_stay_days_ca)}
-                </span>
-                <span className="text-[11px] text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
-                  US: {formatStay(dest.tourist_stay_days_us)}
-                </span>
+          const remoteWorkerBubble = hasRW ? (
+            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5">
+              <div className="flex items-baseline gap-2">
+                <span className="text-xl font-extrabold text-slate-900">#{dest.remote_worker_rank}</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">Remote Worker</span>
+              </div>
+              <div className="text-right max-w-[54%]">
+                <div className="text-lg font-extrabold text-slate-900">${dest.monthly_stay_cost_usd!.toLocaleString()}</div>
+                <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-slate-400 leading-relaxed">USD / Month · Furnished Monthly Rental</div>
+              </div>
+            </div>
+          ) : null;
+
+          return (
+            <div
+              key={dest.slug}
+              className="group relative bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+            >
+              <img
+                src={getDestinationHeroImage(dest.slug, dest.region).src}
+                alt={`${dest.city_name}, ${dest.country}`}
+                loading="lazy"
+                className="w-full aspect-video object-cover"
+              />
+              <div className="p-5 space-y-4">
+                {/* Lead bubble: whichever ranking the grid is sorted by */}
+                {rwFirst ? remoteWorkerBubble : retireeBubble}
+
+                {/* City Line */}
+                <div className="flex items-baseline justify-center gap-1.5 px-0.5">
+                  <h3 className="font-serif text-xl font-bold text-slate-900 group-hover:text-teal-800 group-hover:underline"><a href={`/city/${dest.slug}`} className="after:absolute after:inset-0">{dest.city_name}</a></h3>
+                  <span className="text-[13px] text-slate-300">•</span>
+                  <span className="text-xs font-medium text-slate-500">{dest.region}</span>
+                </div>
+
+                {/* Second bubble */}
+                {rwFirst ? retireeBubble : remoteWorkerBubble}
+
+                {/* Pitch */}
+                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                  {dest.why_retirees_pick_it}
+                </p>
+
+                {/* 4 Score Highlights */}
+                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-center">
+                  <div className="bg-slate-50 p-1.5 rounded">
+                    <div className="text-[10px] text-slate-400 font-semibold uppercase">Health</div>
+                    <div className="text-xs font-bold text-slate-800">{dest.healthcare_score}</div>
+                  </div>
+                  <div className="bg-slate-50 p-1.5 rounded">
+                    <div className="text-[10px] text-slate-400 font-semibold uppercase">Safety</div>
+                    <div className="text-xs font-bold text-slate-800">{dest.safety_score}</div>
+                  </div>
+                  <div className="bg-slate-50 p-1.5 rounded">
+                    <div className="text-[10px] text-slate-400 font-semibold uppercase">Visa</div>
+                    <div className="text-xs font-bold text-slate-800">{dest.visa_friendliness_score}</div>
+                  </div>
+                  <div className="bg-slate-50 p-1.5 rounded">
+                    <div className="text-[10px] text-slate-400 font-semibold uppercase">English</div>
+                    <div className="text-xs font-bold text-slate-800">{dest.english_proficiency}</div>
+                  </div>
+                </div>
+
+                {/* Expat Neighborhoods (Rule #2: Only render populated slots) */}
+                <div className="space-y-1.5 pt-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Expat Areas
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {dest.expat_neighborhood_1 && (
+                      <span className="text-[11px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded border border-teal-100">
+                        {dest.expat_neighborhood_1}
+                      </span>
+                    )}
+                    {dest.expat_neighborhood_2 && (
+                      <span className="text-[11px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded border border-teal-100">
+                        {dest.expat_neighborhood_2}
+                      </span>
+                    )}
+                    {dest.expat_neighborhood_3 && (
+                      <span className="text-[11px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded border border-teal-100">
+                        {dest.expat_neighborhood_3}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
 
-              {/* ASCII slug routing key */}
-              <a
-                href={`/city/${dest.slug}`}
-                className="font-bold text-teal-700 hover:text-teal-900 text-xs"
-              >
-                View Dossier &rarr;
-              </a>
+              {/* Card Footer: Visa & Stay Badges */}
+              <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-slate-700">Stay:</span>
+                  <span className="text-[11px] text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
+                    CA: {formatStay(dest.tourist_stay_days_ca)}
+                  </span>
+                  <span className="text-[11px] text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
+                    US: {formatStay(dest.tourist_stay_days_us)}
+                  </span>
+                </div>
+
+                {/* ASCII slug routing key */}
+                <a
+                  href={`/city/${dest.slug}`}
+                  className="font-bold text-teal-700 hover:text-teal-900 text-xs"
+                >
+                  View Dossier &rarr;
+                </a>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {filteredDestinations.length === 0 && (
