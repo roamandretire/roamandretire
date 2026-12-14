@@ -11,6 +11,12 @@ interface Props {
 type PassportFilter = 'all' | 'ca_90' | 'ca_180' | 'us_90' | 'us_180';
 type Mode = 'retiree' | 'remote_worker';
 
+// Slider ceiling per mode: every lease price sits under $3,500. Furnished
+// monthly prices run higher, so Remote Worker mode gets a $5,000 cap
+// (Nathan's choice, Dec 14, 2026 — shows 193 of 200; only the priciest few,
+// e.g. Barcelona at $6,972, stay above it).
+const COST_CAP: Record<Mode, number> = { retiree: 3500, remote_worker: 5000 };
+
 // Stay values are sometimes a bare number of days ("90") and sometimes a full
 // phrase ("90 (eVisa)", "Unlimited"). Only bare numbers get the "d" suffix.
 const formatStay = (v: string) => (/^\d+$/.test(v.trim()) ? `${v.trim()}d` : v);
@@ -70,7 +76,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
         if (item.monthly_cost_usd > maxMonthlyCost) return false;
       } else {
         if (item.monthly_stay_cost_usd === null) {
-          if (maxMonthlyCost < 3500) return false;
+          if (maxMonthlyCost < COST_CAP.remote_worker) return false;
         } else if (item.monthly_stay_cost_usd > maxMonthlyCost) {
           return false;
         }
@@ -110,6 +116,16 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
     passportFilter,
   ]);
 
+  // Switching mode: if the slider was at the old mode's cap (no limit), move it
+  // to the new mode's cap so the default still shows every city; a custom
+  // limit the visitor set carries over, clamped to the new cap.
+  const switchMode = (next: Mode) => {
+    if (maxMonthlyCost >= COST_CAP[mode] || maxMonthlyCost > COST_CAP[next]) {
+      setMaxMonthlyCost(COST_CAP[next]);
+    }
+    setMode(next);
+  };
+
   const resetFilters = () => {
     setSearchQuery('');
     setMode('retiree');
@@ -148,7 +164,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               <span className="text-xs font-semibold text-slate-500 uppercase">I am a:</span>
               <select
                 value={mode}
-                onChange={(e) => setMode(e.target.value as Mode)}
+                onChange={(e) => switchMode(e.target.value as Mode)}
                 className="text-sm bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
                 <option value="retiree">Retiree</option>
@@ -185,7 +201,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               <input
               type="range"
               min="500"
-              max="3500"
+              max={COST_CAP[mode]}
               step="50"
               value={maxMonthlyCost}
               onChange={(e) => setMaxMonthlyCost(Number(e.target.value))}
@@ -211,7 +227,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
             )}
             <div className="flex justify-between text-[10px] text-slate-400">
               <span>$500</span>
-              <span>$3,500+</span>
+              <span>${COST_CAP[mode].toLocaleString()}+</span>
             </div>
             <p className="text-[10px] text-slate-400">
               {mode === 'retiree'
