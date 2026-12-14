@@ -190,6 +190,8 @@ export default async function CityPage({ params }: PageProps) {
 
   const heroImage = getDestinationHeroImage(dest.slug, dest.region);
 
+  const hasRW = dest.remote_worker_rank !== null && dest.monthly_stay_cost_usd !== null;
+
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -347,8 +349,13 @@ export default async function CityPage({ params }: PageProps) {
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-300">
             <span className="bg-teal-500 text-slate-950 px-2 py-0.5 rounded font-black">
-              INDEX RANK #{dest.rank}
+              RETIREE RANK #{dest.rank}
             </span>
+            {hasRW && (
+              <span className="bg-teal-500 text-slate-950 px-2 py-0.5 rounded font-black">
+                REMOTE WORKER RANK #{dest.remote_worker_rank}
+              </span>
+            )}
             <span>{dest.region}</span>
             <span>&bull;</span>
             <span>{dest.country}</span>
@@ -366,33 +373,31 @@ export default async function CityPage({ params }: PageProps) {
               </p>
             </div>
 
-            <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 rounded-xl p-5 text-right min-w-[220px]">
-              <div className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                Single Retiree / Mo
+            <div className="flex flex-col gap-2.5 w-full md:w-[340px] flex-none">
+              {/* Retiree bubble — same styling as the homepage cards */}
+              <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5 h-[84px]">
+                <div className="flex items-center gap-2 flex-none">
+                  <span className="text-xl font-extrabold text-slate-900">#{dest.rank}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.07em] text-slate-500 whitespace-nowrap">Retiree</span>
+                </div>
+                <div className="text-right max-w-[54%]">
+                  <div className="text-lg font-extrabold text-slate-900">${dest.monthly_cost_usd.toLocaleString()}</div>
+                  <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-slate-400 leading-relaxed">USD / Month · Long-Term Lease</div>
+                </div>
               </div>
-              {dest.monthly_cost_low_usd != null && dest.monthly_cost_high_usd != null ? (
-                <>
-                  <div className="text-2xl sm:text-3xl font-black text-teal-400 mt-1 whitespace-nowrap">
-                    ${dest.monthly_cost_low_usd.toLocaleString()} &ndash; ${dest.monthly_cost_high_usd.toLocaleString()}+
+
+              {/* Remote Worker bubble — only when this city has monthly-stay data */}
+              {hasRW && (
+                <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5 h-[84px]">
+                  <div className="flex items-center gap-2 flex-none">
+                    <span className="text-xl font-extrabold text-slate-900">#{dest.remote_worker_rank}</span>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.07em] text-slate-500 whitespace-nowrap">Remote Worker</span>
                   </div>
-                  <div className="text-[11px] text-slate-300 mt-1">
-                    USD / Month &bull; Typical: ${dest.monthly_cost_usd.toLocaleString()}
+                  <div className="text-right max-w-[54%]">
+                    <div className="text-lg font-extrabold text-slate-900">${dest.monthly_stay_cost_usd!.toLocaleString()}</div>
+                    <div className="text-[9px] font-semibold uppercase tracking-[0.06em] text-slate-400 leading-relaxed">USD / Month · Furnished Monthly Rental</div>
                   </div>
-                  <div className="text-[11px] text-slate-400">
-                    Range from researched neighbourhood rents &bull; Basis: {dest.cost_basis}
-                    {dest.numbeo_contributors ? ` (${dest.numbeo_contributors} contributors)` : ''}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-3xl sm:text-4xl font-black text-teal-400 mt-1">
-                    ${dest.monthly_cost_usd.toLocaleString()}
-                  </div>
-                  <div className="text-[11px] text-slate-300 mt-1">
-                    USD / Month &bull; Basis: {dest.cost_basis}
-                    {dest.numbeo_contributors ? ` (${dest.numbeo_contributors} contributors)` : ''}
-                  </div>
-                </>
+                </div>
               )}
             </div>
           </div>
