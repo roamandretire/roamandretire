@@ -471,12 +471,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
                   <div className="text-lg font-black text-slate-900">
                     ${dest.monthly_cost_usd.toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-slate-500 uppercase font-semibold">USD / MONTH — LONG-TERM LEASE</div>
-                  {dest.remote_worker_rank != null && dest.monthly_stay_cost_usd != null && (
-                    <div className="text-[10px] text-slate-500 font-semibold">
-                      Remote Worker #{dest.remote_worker_rank} &middot; ${dest.monthly_stay_cost_usd.toLocaleString('en-US')}/mo &mdash; monthly stay
-                    </div>
-                  )}
+                  <div className="text-[10px] text-slate-500 uppercase font-semibold">USD / Month</div>
                 </div>
               </div>
 
