@@ -24,7 +24,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
   const [minVisaScore, setMinVisaScore] = useState<number>(0);
   const [minEnglishProficiency, setMinEnglishProficiency] = useState<number>(0);
   const [passportFilter, setPassportFilter] = useState<PassportFilter>('all');
-  const [sortBy, setSortBy] = useState<'rank' | 'cost_asc' | 'cost_desc' | 'healthcare' | 'safety' | 'remote_worker'>('rank');
+  const [sortBy, setSortBy] = useState<'rank' | 'remote_worker' | 'retiree_cost' | 'rw_cost'>('rank');
   // Mobile slider lock: on touch screens a slider stays covered (inert) until it is
   // deliberately tapped, so a scrolling thumb can never drag it. Desktop is unaffected.
   const [armedSlider, setArmedSlider] = useState<string | null>(null);
@@ -150,14 +150,16 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
       return true;
     }).sort((a, b) => {
       if (sortBy === 'rank') return a.rank - b.rank;
-      if (sortBy === 'cost_asc') return a.monthly_cost_usd - b.monthly_cost_usd;
-      if (sortBy === 'cost_desc') return b.monthly_cost_usd - a.monthly_cost_usd;
-      if (sortBy === 'healthcare') return b.healthcare_score - a.healthcare_score;
-      if (sortBy === 'safety') return b.safety_score - a.safety_score;
       if (sortBy === 'remote_worker') {
         const rankA = a.remote_worker_rank ?? Infinity;
         const rankB = b.remote_worker_rank ?? Infinity;
         return rankA - rankB;
+      }
+      if (sortBy === 'retiree_cost') return a.monthly_cost_usd - b.monthly_cost_usd;
+      if (sortBy === 'rw_cost') {
+        const costA = a.monthly_stay_cost_usd ?? Infinity;
+        const costB = b.monthly_stay_cost_usd ?? Infinity;
+        return costA - costB;
       }
       return 0;
     });
@@ -219,12 +221,10 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
                 onChange={(e) => setSortBy(e.target.value as any)}
                 className="text-sm bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
-                <option value="rank">Index Rank (#1 - #200)</option>
-                <option value="remote_worker">Remote Worker Rank (#1 - #199)</option>
-                <option value="cost_asc">Cost: Low to High</option>
-                <option value="cost_desc">Cost: High to Low</option>
-                <option value="healthcare">Healthcare Score</option>
-                <option value="safety">Safety Score</option>
+                <option value="rank">Retiree Rank</option>
+                <option value="remote_worker">Remote Worker Rank</option>
+                <option value="retiree_cost">Retiree Cost: Low to High</option>
+                <option value="rw_cost">Remote Worker Cost: Low to High</option>
               </select>
             </div>
 
@@ -449,11 +449,11 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredDestinations.map((dest) => {
           const hasRW = dest.remote_worker_rank !== null && dest.monthly_stay_cost_usd !== null;
-          // When the grid is sorted by Remote Worker rank, that bubble leads the card
-          const rwFirst = sortBy === 'remote_worker' && hasRW;
+          // Remote Worker sorts lead with the Remote Worker bubble
+          const rwFirst = (sortBy === 'remote_worker' || sortBy === 'rw_cost') && hasRW;
 
           const retireeBubble = (
-            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5 min-h-[74px]">
+            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5 h-[84px]">
               <div className="flex items-center gap-2 flex-none">
                 <span className="text-xl font-extrabold text-slate-900">#{dest.rank}</span>
                 <span className="text-[10px] font-bold uppercase tracking-[0.07em] text-slate-500 whitespace-nowrap">Retiree</span>
@@ -466,7 +466,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
           );
 
           const remoteWorkerBubble = hasRW ? (
-            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5 min-h-[74px]">
+            <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5 h-[84px]">
               <div className="flex items-center gap-2 flex-none">
                 <span className="text-xl font-extrabold text-slate-900">#{dest.remote_worker_rank}</span>
                 <span className="text-[10px] font-bold uppercase tracking-[0.07em] text-slate-500 whitespace-nowrap">Remote Worker</span>
