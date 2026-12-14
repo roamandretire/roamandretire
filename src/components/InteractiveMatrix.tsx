@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { Destination } from '@/types/destination';
 import { getDestinationHeroImage } from '@/lib/destination-media';
 
@@ -9,6 +9,7 @@ interface Props {
 }
 
 type PassportFilter = 'all' | 'ca_90' | 'ca_180' | 'us_90' | 'us_180';
+type Mode = 'retiree' | 'remote_worker';
 
 // Stay values are sometimes a bare number of days ("90") and sometimes a full
 // phrase ("90 (eVisa)", "Unlimited"). Only bare numbers get the "d" suffix.
@@ -17,19 +18,15 @@ const formatStay = (v: string) => (/^\d+$/.test(v.trim()) ? `${v.trim()}d` : v);
 export default function InteractiveMatrix({ initialDestinations }: Props) {
   // Search & Filter States
   const [searchQuery, setSearchQuery] = useState('');
+  const [mode, setMode] = useState<Mode>('retiree');
   const [selectedRegion, setSelectedRegion] = useState('All');
   const [maxMonthlyCost, setMaxMonthlyCost] = useState<number>(3500);
-  const [minHealthcareScore, setMinHealthcareScore] = useState<number>(0);
-  const [minSafetyScore, setMinSafetyScore] = useState<number>(0);
-  const [minVisaScore, setMinVisaScore] = useState<number>(0);
-  const [minEnglishProficiency, setMinEnglishProficiency] = useState<number>(0);
   const [passportFilter, setPassportFilter] = useState<PassportFilter>('all');
-  const [sortBy, setSortBy] = useState<'rank' | 'remote_worker' | 'retiree_cost' | 'rw_cost'>('rank');
-  // Mobile slider lock: on touch screens a slider stays covered (inert) until it is
+  // Mobile slider lock: on touch screens the slider stays covered (inert) until it is
   // deliberately tapped, so a scrolling thumb can never drag it. Desktop is unaffected.
-  const [armedSlider, setArmedSlider] = useState<string | null>(null);
+  const [costSliderArmed, setCostSliderArmed] = useState(false);
 
-  // Extract unique regions dynamically, with counts for the tabs
+  // Extract unique regions dynamically, with counts for the dropdown
   const regions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const d of initialDestinations) {
@@ -42,60 +39,6 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
   }, [initialDestinations]);
 
   const searching = searchQuery.trim().length > 0;
-
-  // Mobile region rail — slide-to-select. On touch screens the region pills in the
-  // sticky bar were too easy to hit by accident while scrolling, which silently
-  // limited the list. On mobile the pills now live in a horizontal rail: you slide
-  // the strip and the region that settles in the middle is the one that applies.
-  // A plain tap slides that region to the middle first, then it applies.
-  const railRef = useRef<HTMLDivElement | null>(null);
-  const railSettleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const railProgrammatic = useRef(false);
-
-  const centerRailOnRegion = useCallback((regionName: string, smooth: boolean) => {
-    const rail = railRef.current;
-    if (!rail) return;
-    let pill: HTMLElement | null = null;
-    rail.querySelectorAll<HTMLElement>('[data-region]').forEach((el) => {
-      if (el.dataset.region === regionName) pill = el;
-    });
-    if (!pill) return;
-    const el: HTMLElement = pill;
-    railProgrammatic.current = true;
-    rail.scrollTo({
-      left: el.offsetLeft - rail.clientWidth / 2 + el.offsetWidth / 2,
-      behavior: smooth ? 'smooth' : 'auto',
-    });
-    window.setTimeout(() => {
-      railProgrammatic.current = false;
-    }, smooth ? 500 : 80);
-  }, []);
-
-  const handleRailScroll = () => {
-    if (railProgrammatic.current) return;
-    if (railSettleTimer.current) clearTimeout(railSettleTimer.current);
-    railSettleTimer.current = setTimeout(() => {
-      const rail = railRef.current;
-      if (!rail) return;
-      const center = rail.scrollLeft + rail.clientWidth / 2;
-      let best: string | null = null;
-      let bestDist = Infinity;
-      rail.querySelectorAll<HTMLElement>('[data-region]').forEach((el) => {
-        const c = el.offsetLeft + el.offsetWidth / 2;
-        const d = Math.abs(c - center);
-        if (d < bestDist) {
-          bestDist = d;
-          best = el.dataset.region ?? null;
-        }
-      });
-      if (best && best !== selectedRegion) setSelectedRegion(best);
-    }, 140);
-  };
-
-  // Keep the rail centred on the active region (also snaps a slid-to region into place)
-  useEffect(() => {
-    centerRailOnRegion(selectedRegion, true);
-  }, [centerRailOnRegion, selectedRegion]);
 
   // Core Filtering Logic (Adhering to frontend_build_notes.md)
   const filteredDestinations = useMemo(() => {
@@ -119,18 +62,21 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
         return false;
       }
 
-      // 3. Monthly Cost Ceiling
-      if (item.monthly_cost_usd > maxMonthlyCost) {
-        return false;
+      // 3. Monthly Cost Ceiling — follows the selected mode's price.
+      // Retiree mode uses the long-term lease price; Remote Worker mode uses the
+      // furnished monthly price (a city with no monthly price passes only when
+      // the slider is at its maximum, i.e. no limit).
+      if (mode === 'retiree') {
+        if (item.monthly_cost_usd > maxMonthlyCost) return false;
+      } else {
+        if (item.monthly_stay_cost_usd === null) {
+          if (maxMonthlyCost < 3500) return false;
+        } else if (item.monthly_stay_cost_usd > maxMonthlyCost) {
+          return false;
+        }
       }
 
-      // 4. Metric Scores (0–100)
-      if (item.healthcare_score < minHealthcareScore) return false;
-      if (item.safety_score < minSafetyScore) return false;
-      if (item.visa_friendliness_score < minVisaScore) return false;
-      if (item.english_proficiency < minEnglishProficiency) return false;
-
-      // 5. Passport & Tourist Stay Days (Rule #1: Guam NULL stay_days_us_num passes any US filter)
+      // 4. Passport & Tourist Stay Days (Rule #1: Guam NULL stay_days_us_num passes any US filter)
       if (passportFilter === 'ca_90') {
         if (!item.stay_days_ca_num || item.stay_days_ca_num < 90) return false;
       } else if (passportFilter === 'ca_180') {
@@ -149,48 +95,32 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
 
       return true;
     }).sort((a, b) => {
-      if (sortBy === 'rank') return a.rank - b.rank;
-      if (sortBy === 'remote_worker') {
-        const rankA = a.remote_worker_rank ?? Infinity;
-        const rankB = b.remote_worker_rank ?? Infinity;
-        return rankA - rankB;
-      }
-      if (sortBy === 'retiree_cost') return a.monthly_cost_usd - b.monthly_cost_usd;
-      if (sortBy === 'rw_cost') {
-        const costA = a.monthly_stay_cost_usd ?? Infinity;
-        const costB = b.monthly_stay_cost_usd ?? Infinity;
-        return costA - costB;
-      }
-      return 0;
+      // The grid is ordered by the selected mode's ranking
+      if (mode === 'retiree') return a.rank - b.rank;
+      const rankA = a.remote_worker_rank ?? Infinity;
+      const rankB = b.remote_worker_rank ?? Infinity;
+      return rankA - rankB;
     });
   }, [
     initialDestinations,
     searchQuery,
+    mode,
     selectedRegion,
     maxMonthlyCost,
-    minHealthcareScore,
-    minSafetyScore,
-    minVisaScore,
-    minEnglishProficiency,
     passportFilter,
-    sortBy,
   ]);
 
   const resetFilters = () => {
     setSearchQuery('');
+    setMode('retiree');
     setSelectedRegion('All');
     setMaxMonthlyCost(3500);
-    setMinHealthcareScore(0);
-    setMinSafetyScore(0);
-    setMinVisaScore(0);
-    setMinEnglishProficiency(0);
     setPassportFilter('all');
-    setSortBy('rank');
   };
 
   return (
     <div className="space-y-8">
-      {/* Search & Top Controls - sticky, so search and tabs stay reachable while scrolling */}
+      {/* Search & Top Controls - sticky, so search and the mode selector stay reachable while scrolling */}
       <div className="sticky top-16 z-20 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-md space-y-4">
         <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
           <div className="w-full md:w-96 relative">
@@ -215,16 +145,14 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
 
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-between md:justify-end">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-500 uppercase">Sort by:</span>
+              <span className="text-xs font-semibold text-slate-500 uppercase">I am a:</span>
               <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
+                value={mode}
+                onChange={(e) => setMode(e.target.value as Mode)}
                 className="text-sm bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
-                <option value="rank">Retiree Rank</option>
-                <option value="remote_worker">Remote Worker Rank</option>
-                <option value="retiree_cost">Retiree Cost: Low to High</option>
-                <option value="rw_cost">Remote Worker Cost: Low to High</option>
+                <option value="retiree">Retiree</option>
+                <option value="remote_worker">Remote Worker</option>
               </select>
             </div>
 
@@ -236,70 +164,18 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
             </button>
           </div>
         </div>
-
-        {/* Region Filter Tabs — desktop: plain tap pills */}
-        <div
-          className={`hidden md:flex flex-wrap gap-1.5 ${searching ? 'pointer-events-none opacity-50' : ''}`}
-        >
-          {regions.map((r) => (
-            <button
-              key={r.name}
-              onClick={() => setSelectedRegion(r.name)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                selectedRegion === r.name
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {r.name} <span className="opacity-70">({r.count})</span>
-            </button>
-          ))}
-        </div>
-        {/* Region rail — mobile only: slide to select, so a scrolling brush can't change the region */}
-        <div className="md:hidden">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1.5">
-            Slide to choose a region
-          </div>
-          <div
-            ref={railRef}
-            onScroll={handleRailScroll}
-            className={`flex items-center gap-1.5 overflow-x-auto pb-1 select-none [&::-webkit-scrollbar]:hidden ${searching ? 'pointer-events-none opacity-50' : ''}`}
-            style={{ scrollbarWidth: 'none', touchAction: 'pan-x pan-y', overscrollBehaviorX: 'contain' }}
-          >
-            <div className="flex-none w-[36%]" aria-hidden="true" />
-            {regions.map((r) => (
-              <button
-                key={r.name}
-                type="button"
-                data-region={r.name}
-                onClick={() => {
-                  setSelectedRegion(r.name);
-                  centerRailOnRegion(r.name, true);
-                }}
-                className={`flex-none px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  selectedRegion === r.name
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {r.name} <span className="opacity-70">({r.count})</span>
-              </button>
-            ))}
-            <div className="flex-none w-[36%]" aria-hidden="true" />
-          </div>
-        </div>
         {searching && (
           <p className="text-xs text-slate-500">
             Searching all {initialDestinations.length} destinations — clear the search to use the
-            region tabs.
+            region filter.
           </p>
         )}
       </div>
 
-      {/* Sliders & Passport Filter Grid */}
+      {/* Cost Slider, Region & Passport Filters */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* Max Cost Slider */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Max Cost Slider — filters on the selected mode's price */}
           <div className="space-y-2">
             <div className="flex justify-between text-xs font-medium text-slate-700">
               <span>Max Monthly Cost</span>
@@ -315,19 +191,19 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               onChange={(e) => setMaxMonthlyCost(Number(e.target.value))}
               className="w-full accent-teal-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
             />
-              {armedSlider !== 'cost' && (
+              {!costSliderArmed && (
                 <button
                   type="button"
                   aria-label="Tap to adjust max monthly cost"
-                  onClick={() => setArmedSlider('cost')}
+                  onClick={() => setCostSliderArmed(true)}
                   className="absolute inset-0 h-full w-full md:hidden"
                 />
               )}
             </div>
-            {armedSlider === 'cost' && (
+            {costSliderArmed && (
               <button
                 type="button"
-                onClick={() => setArmedSlider(null)}
+                onClick={() => setCostSliderArmed(false)}
                 className="text-[10px] font-semibold text-teal-700 underline md:hidden"
               >
                 Done — lock this slider
@@ -337,86 +213,27 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
               <span>$500</span>
               <span>$3,500+</span>
             </div>
+            <p className="text-[10px] text-slate-400">
+              {mode === 'retiree'
+                ? 'Filters on the long-term lease price'
+                : 'Filters on the furnished monthly price'}
+            </p>
           </div>
 
-          {/* Min Healthcare Score */}
-          <div className="space-y-2">
-            <div className="flex justify-between text-xs font-medium text-slate-700">
-              <span>Min Healthcare</span>
-              <span className="font-bold text-teal-700">{minHealthcareScore}+</span>
-            </div>
-            <div className="relative py-2.5 -my-1.5">
-              <input
-              type="range"
-              min="0"
-              max="95"
-              step="5"
-              value={minHealthcareScore}
-              onChange={(e) => setMinHealthcareScore(Number(e.target.value))}
-              className="w-full accent-teal-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
-            />
-              {armedSlider !== 'health' && (
-                <button
-                  type="button"
-                  aria-label="Tap to adjust minimum healthcare score"
-                  onClick={() => setArmedSlider('health')}
-                  className="absolute inset-0 h-full w-full md:hidden"
-                />
-              )}
-            </div>
-            {armedSlider === 'health' && (
-              <button
-                type="button"
-                onClick={() => setArmedSlider(null)}
-                className="text-[10px] font-semibold text-teal-700 underline md:hidden"
-              >
-                Done — lock this slider
-              </button>
-            )}
-            <div className="flex justify-between text-[10px] text-slate-400">
-              <span>Any</span>
-              <span>95+</span>
-            </div>
-          </div>
-
-          {/* Min Safety Score */}
-          <div className="space-y-2">
-            <div className="flex justify-between text-xs font-medium text-slate-700">
-              <span>Min Safety</span>
-              <span className="font-bold text-teal-700">{minSafetyScore}+</span>
-            </div>
-            <div className="relative py-2.5 -my-1.5">
-              <input
-              type="range"
-              min="0"
-              max="95"
-              step="5"
-              value={minSafetyScore}
-              onChange={(e) => setMinSafetyScore(Number(e.target.value))}
-              className="w-full accent-teal-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
-            />
-              {armedSlider !== 'safety' && (
-                <button
-                  type="button"
-                  aria-label="Tap to adjust minimum safety score"
-                  onClick={() => setArmedSlider('safety')}
-                  className="absolute inset-0 h-full w-full md:hidden"
-                />
-              )}
-            </div>
-            {armedSlider === 'safety' && (
-              <button
-                type="button"
-                onClick={() => setArmedSlider(null)}
-                className="text-[10px] font-semibold text-teal-700 underline md:hidden"
-              >
-                Done — lock this slider
-              </button>
-            )}
-            <div className="flex justify-between text-[10px] text-slate-400">
-              <span>Any</span>
-              <span>95+</span>
-            </div>
+          {/* Region Dropdown */}
+          <div className={`space-y-2 ${searching ? 'pointer-events-none opacity-50' : ''}`}>
+            <div className="text-xs font-medium text-slate-700">Region</div>
+            <select
+              value={selectedRegion}
+              onChange={(e) => setSelectedRegion(e.target.value)}
+              className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-teal-600"
+            >
+              {regions.map((r) => (
+                <option key={r.name} value={r.name}>
+                  {r.name === 'All' ? `Worldwide (${r.count})` : `${r.name} (${r.count})`}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Passport Stay Days Dropdown */}
@@ -449,8 +266,8 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredDestinations.map((dest) => {
           const hasRW = dest.remote_worker_rank !== null && dest.monthly_stay_cost_usd !== null;
-          // Remote Worker sorts lead with the Remote Worker bubble
-          const rwFirst = (sortBy === 'remote_worker' || sortBy === 'rw_cost') && hasRW;
+          // Remote Worker mode leads with the Remote Worker bubble
+          const rwFirst = mode === 'remote_worker' && hasRW;
 
           const retireeBubble = (
             <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#dbe4ee] bg-[#edf2f7] px-3.5 py-2.5 h-[84px]">
@@ -490,7 +307,7 @@ export default function InteractiveMatrix({ initialDestinations }: Props) {
                 className="w-full aspect-video object-cover"
               />
               <div className="p-5 space-y-4">
-                {/* Lead bubble: whichever ranking the grid is sorted by */}
+                {/* Lead bubble: whichever mode is selected */}
                 {rwFirst ? remoteWorkerBubble : retireeBubble}
 
                 {/* City Line */}
