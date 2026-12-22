@@ -37,8 +37,8 @@ export default function GlobeHeroSection({ destinations }: Props) {
           </h1>
 
           <p className="text-base sm:text-lg text-slate-200 max-w-2xl mx-auto font-normal">
-            Filter 200 international retirement and extended-stay destinations by monthly budget,
-            healthcare quality, safety scores, and verified passport stay limits.
+        Filter 200 international retirement and extended-stay destinations by
+                    your max monthly cost, region, and how long your passport lets you stay.
           </p>
 
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 pt-2">
