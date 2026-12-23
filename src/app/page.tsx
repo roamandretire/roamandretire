@@ -57,7 +57,7 @@ function HeroFallback() {
         </h1>
 
         <p className="text-base sm:text-lg text-slate-200 max-w-2xl mx-auto font-normal">
-        Filter 200 international retirement and extended-stay destinations by
+        Filter 200 slow travel destinations by
                   your max monthly cost, region, and how long your passport lets you stay.
         </p>
       </div>
