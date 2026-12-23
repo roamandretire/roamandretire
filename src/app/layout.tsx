@@ -20,9 +20,9 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const SITE_TITLE = "Roam and Retire | Retire Abroad City Costs & Guides";
+const SITE_TITLE = "Roam and Retire | Slow Travel City Costs & Monthly Stay Guides";
 const SITE_DESCRIPTION =
-  "Compare 200 retirement destinations worldwide: monthly costs, neighbourhood rents, visas and expat life, researched city by city.";
+    "Compare 200 slow travel destinations by real monthly costs — furnished monthly stays, neighbourhood rents, visa-free stay limits, healthcare  and safety scores.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.roamandretire.com"),
